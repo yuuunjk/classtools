@@ -2,9 +2,8 @@
 (function () {
   const CT = window.CT;
   const $ = CT.$;
-  const C = 2 * Math.PI * 170;
   const S = {
-    mode: 'clean', min: 7, sec: 0, dutyMin: 3, dutySec: 0, chair: true,
+    mode: 'clean', min: 7, sec: 0, dutyMin: 3, dutySec: 0,
     title: CT.store.get('ct_clean_title_v1', '') || '',
     note: '', noteDate: CT.todayKey(),
     stage: 0, running: false, started: false, done: false,
@@ -20,7 +19,6 @@
     if (Number.isFinite(v.sec)) S.sec = CT.clamp(Math.round(v.sec), 0, 59);
     if (Number.isFinite(v.dutyMin)) S.dutyMin = CT.clamp(Math.round(v.dutyMin), 0, 60);
     if (Number.isFinite(v.dutySec)) S.dutySec = CT.clamp(Math.round(v.dutySec), 0, 59);
-    if (typeof v.chair === 'boolean') S.chair = v.chair;
     if (!S.min && !S.sec) S.min = 7;
     if (!S.dutyMin && !S.dutySec) S.dutyMin = 3;
     if (v.noteDate === CT.todayKey()) {
@@ -30,7 +28,7 @@
     } else { S.note = ''; S.noteDate = CT.todayKey(); }
   }
   function save() {
-    CT.store.set('ct_clean_v1', { mode: S.mode, min: S.min, sec: S.sec, dutyMin: S.dutyMin, dutySec: S.dutySec, chair: S.chair, noteDate: S.noteDate, note: S.note });
+    CT.store.set('ct_clean_v1', { mode: S.mode, min: S.min, sec: S.sec, dutyMin: S.dutyMin, dutySec: S.dutySec, noteDate: S.noteDate, note: S.note });
   }
   const saveNoteSoon = CT.debounce(() => { S.noteDate = CT.todayKey(); save(); }, 250);
 
@@ -54,16 +52,6 @@
   function stageLabel() {
     if (S.mode === 'both') return S.stage === 0 ? '청소' : '1인1역';
     return S.mode === 'clean' ? '청소' : '1인1역';
-  }
-
-  function setRing(frac, knob) {
-    frac = CT.clamp(frac, 0, 1);
-    els.prog.style.strokeDasharray = C.toFixed(2);
-    els.prog.style.strokeDashoffset = (C * (1 - frac)).toFixed(2);
-    const a = (-90 + 360 * frac) * Math.PI / 180;
-    knob.setAttribute('cx', (200 + 170 * Math.cos(a)).toFixed(2));
-    knob.setAttribute('cy', (200 + 170 * Math.sin(a)).toFixed(2));
-    knob.style.opacity = (frac > 0.003 && frac < 0.997) ? '1' : '0';
   }
 
   function currentRemaining() {
@@ -90,15 +78,9 @@
     els.label.textContent = S.done ? '• 정리 끝!' : (S.mode === 'both' ? `• ${S.stage === 0 ? '① 청소' : '② 1인1역'} 남은 시간` : (S.running ? '• 남은 시간' : (S.started ? '• 잠시 멈춤' : '• 남은 시간')));
     els.time.textContent = S.done ? '00:00' : fmt(rem);
     els.chip.textContent = S.mode === 'both' ? `총 🧹 ${perStageLabel(0)} → 🙋 ${perStageLabel(1)}` : `총 ${perStageLabel(0)}`;
-    setRing(S.done ? 0 : (total ? rem / total : 0), els.knob);
     // 버튼
     els.start.disabled = S.running;
     els.pause.disabled = !S.running;
-    // 의자 올리기 표시
-    els.chairRibbon.hidden = !S.chair || S.done;
-    els.chairChip.hidden = !S.chair;
-    els.chair.checked = S.chair;
-    els.chairLbl.textContent = S.chair ? 'ON' : 'OFF';
     // 완료 배너
     els.done0.hidden = !S.done;
     // 시간 설정 입력칸 — 숫자 직접 입력 (분 : 초)
@@ -183,15 +165,14 @@
   function init() {
     els = {
       modes: $('#clnModes'), badge: $('#clnModeBadge'), steps: $('#clnSteps'), title: $('#clnTitle'),
-      chairRibbon: $('#clnChairRibbon'), done0: $('#clnDone'), prog: $('#clnRingProg'), knob: $('#clnRingKnob'),
-      label: $('#clnLabel'), time: $('#clnTime'), chip: $('#clnChip'), chairChip: $('#clnChairChip'),
+      done0: $('#clnDone'),
+      label: $('#clnLabel'), time: $('#clnTime'), chip: $('#clnChip'),
       start: $('#clnStart'), pause: $('#clnPause'), reset: $('#clnReset'),
       rowClean: $('#clnRowClean'), rowCleanLbl: $('#clnRowCleanLbl'), rowDuty: $('#clnRowDuty'),
       minInput: $('#clnMinInput'), secInput: $('#clnSecInput'), dutyMinInput: $('#clnDutyMinInput'), dutySecInput: $('#clnDutySecInput'),
-      chair: $('#clnChair'), chairLbl: $('#clnChairLbl'), noteArea: $('#clnNoteArea'), full: $('#clnFull')
+      noteArea: $('#clnNoteArea'), full: $('#clnFull')
     };
     load();
-    els.prog.style.strokeDasharray = C.toFixed(2); els.prog.style.strokeDashoffset = C.toFixed(2);
     if (els.title) {
       els.title.value = S.title;
       els.title.addEventListener('input', CT.debounce(() => { S.title = els.title.value; CT.store.set('ct_clean_title_v1', S.title); }, 200));
@@ -208,7 +189,6 @@
     els.reset.addEventListener('click', () => { resetIdle(); CT.audio.tick(); });
     bindTimeInput(els.minInput, 'main'); bindTimeInput(els.secInput, 'main');
     bindTimeInput(els.dutyMinInput, 'duty'); bindTimeInput(els.dutySecInput, 'duty');
-    els.chair.addEventListener('change', () => { S.chair = els.chair.checked; save(); CT.audio.tick(); render(); });
     if (els.noteArea) {
       els.noteArea.value = S.note;
       els.noteArea.addEventListener('input', () => { S.note = els.noteArea.value; saveNoteSoon(); });

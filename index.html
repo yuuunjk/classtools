@@ -13,7 +13,7 @@
 <link rel="manifest" href="manifest.json">
 <link rel="icon" href="icons/icon-192.png?v=110" sizes="192x192" type="image/png">
 <link rel="apple-touch-icon" href="icons/apple-touch-icon.png?v=110">
-<link rel="stylesheet" href="css/style-v110-r3.css?v=1.1.0-r3">
+<link rel="stylesheet" href="css/style-v110-r4.css?v=1.1.0-r4">
 </head>
 <body>
 <div class="app" id="app">
@@ -100,22 +100,10 @@
                 </div>
               </div>
             </div>
-            <div class="tm-pie-row" id="tmPieRow" hidden>
-              <input class="tm-pie-num" id="tmPieMin" type="text" inputmode="numeric" pattern="[0-9]*" maxlength="2" aria-label="분" autocomplete="off">
-              <span class="tm-pie-unit">분</span>
-              <span class="tm-pie-colon">:</span>
-              <input class="tm-pie-num" id="tmPieSec" type="text" inputmode="numeric" pattern="[0-9]*" maxlength="2" aria-label="초" autocomplete="off">
-              <span class="tm-pie-unit">초</span>
-            </div>
             <div class="tm-controls" id="tmControls">
               <button class="btn primary big" id="tmStart">▶ 시작</button>
               <button class="btn ghost big" id="tmReset">↺ 초기화</button>
               <button class="btn ghost big" id="tmSkip" hidden>⏭ 건너뛰기</button>
-            </div>
-            <div class="tm-pomo-cfg" id="tmPomoCfg" hidden>
-              <div class="stp-group"><span class="stp-lbl">🍅 집중</span><input class="tm-cfg-num" id="tmPomoFocus" type="text" inputmode="numeric" pattern="[0-9]*" maxlength="2" aria-label="집중 분" autocomplete="off"><span class="stp-unit">분</span></div>
-              <div class="stp-group"><span class="stp-lbl">☕ 휴식</span><input class="tm-cfg-num" id="tmPomoBreak" type="text" inputmode="numeric" pattern="[0-9]*" maxlength="2" aria-label="휴식 분" autocomplete="off"><span class="stp-unit">분</span></div>
-              <span class="pomo-info" id="tmPomoInfo">🍅 오늘 0세션</span>
             </div>
             <div class="tm-laps" id="tmLaps" hidden></div>
           </div>
@@ -259,10 +247,6 @@
                 </div>
               </div>
               <div class="nt-lines" id="ntLines"></div>
-              <div class="nt-foot">
-                <button class="nt-add" id="ntAdd">＋ 줄 추가</button>
-                <span class="nt-hint">줄에서 Enter를 누르면 다음 줄이 생겨요</span>
-              </div>
             </div>
             <div class="nt-tray" aria-hidden="true">
               <span class="chalk c1"></span><span class="chalk c2"></span><span class="chalk c3"></span><span class="chalk c4"></span>
@@ -399,21 +383,14 @@
               <span class="cln-step" data-step="1">② 1인1역</span>
             </div>
             <div class="cln-banners">
-              <div class="cln-chair-ribbon" id="clnChairRibbon" hidden>🪑 의자 올리기 먼저! — 정리가 끝나기 전에 의자를 책상 위로 올려요</div>
               <div class="cln-done" id="clnDone" hidden>✨ 정리 시간 끝! 수고했어요</div>
             </div>
             <div class="cln-ringwrap">
-              <svg class="ring" viewBox="0 0 400 400" aria-hidden="true">
-                <circle class="ring-track" cx="200" cy="200" r="170"/>
-                <circle class="ring-prog" id="clnRingProg" cx="200" cy="200" r="170"/>
-                <circle class="ring-knob" id="clnRingKnob" cx="200" cy="30" r="9"/>
-              </svg>
               <div class="cln-center">
                 <div class="cln-label" id="clnLabel">• 남은 시간</div>
                 <div class="cln-time" id="clnTime">07:00</div>
                 <div class="cln-chips">
                   <span class="cln-chip" id="clnChip">총 7분</span>
-                  <span class="cln-chip chair" id="clnChairChip" hidden>🪑 의자 올리기</span>
                 </div>
               </div>
             </div>
@@ -460,18 +437,6 @@
               </div>
             </div>
 
-            <div class="card cln-card cln-chair-card">
-              <div class="cln-chair-l">
-                <div class="cln-card-title">🪑 의자 올리기</div>
-                <div class="cln-hint">정리 끝나기 전에 의자를 책상 위로!</div>
-              </div>
-              <label class="switch">
-                <input type="checkbox" id="clnChair">
-                <span class="sw-track"><i></i></span>
-                <b class="sw-lbl" id="clnChairLbl">OFF</b>
-              </label>
-            </div>
-
           </div>
         </div>
       </section>
@@ -502,7 +467,7 @@
 <script src="js/v110/checklist.js"></script>
 <script src="js/v110/board.js"></script>
 <script src="js/v110/notice.js"></script>
-<script src="js/v110/picker-r3.js?v=1.1.0-r3"></script>
+<script src="js/v110/picker-r4.js?v=1.1.0-r4"></script>
 <script src="js/v110/clean.js"></script>
 <script src="js/v110/settings.js"></script>
 <script src="js/v110/app.js"></script>

@@ -103,13 +103,6 @@
     }
   }
 
-  function addLine(afterIdx, text) {
-    const idx = afterIdx == null ? S.lines.length - 1 : afterIdx;
-    S.lines.splice(idx + 1, 0, newLine(text || '', S.color));
-    saveDataSoon();
-    return idx + 1;
-  }
-
   function handleInput(e) {
     const t = e.target.closest('.nt-text'); if (!t) return;
     const lineEl = t.closest('.nt-line'); const i = Number(lineEl.dataset.i);
@@ -257,7 +250,7 @@
       panel: $('#tab-notice'), lines: $('#ntLines'), date: $('#ntDate'),
       colors: $('#ntColors'), fontDown: $('#ntFontDown'), fontUp: $('#ntFontUp'),
       fontVal: $('#ntFontVal'), numToggle: $('#ntNumToggle'), copy: $('#ntCopy'), full: $('#ntFull'), reset: $('#ntReset'),
-      add: $('#ntAdd'), exit: $('#ntExit')
+      exit: $('#ntExit')
     };
     loadDate(); syncColorUI(); syncScaleUI(); syncNumUI(); renderDate(); renderLines(); bindLines();
 
@@ -290,7 +283,6 @@
       CT.audio.pop();
       CT.toast('이 날짜의 알림장을 비웠어요', { actionLabel: '되돌리기', onAction: () => { S.lines = snap; renderLines(); saveData(); }, dur: 4200 });
     });
-    els.add.addEventListener('click', () => { const i = addLine(S.lines.length - 1); renderLines(i, 0); CT.audio.pop(); });
     document.addEventListener('keydown', (e) => {
       if (e.key === 'Escape' && document.body.classList.contains('focus-notice')) toggleFull();
     });

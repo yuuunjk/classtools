@@ -204,56 +204,26 @@
     els.time.textContent = fmt(d.total);
     els.start.textContent = '▶ 시작';
   }
-  /* 파이 타이머 시간 입력 (분:초) — 입력한 대로 원판 부채꼴이 즉시 그려진다 */
-  function applyPomoInputs(mm, ss) {
-    const p = S.pomo;
-    let m = CT.clamp(Math.round(Number(mm) || 0), 0, 60);
-    let sc = CT.clamp(Math.round(Number(ss) || 0), 0, 59);
-    if (m >= 60) { m = 60; sc = 0; }
-    if (!m && !sc) { m = 1; sc = 0; }
-    p.focusMin = m; p.focusSec = sc; p.phase = 'focus'; p.running = false;
-    p.remaining = (m * 60 + sc) * 1000;
-    savePieCfg();
-    if (els.pomoFocus && document.activeElement !== els.pomoFocus) els.pomoFocus.value = p.focusMin;
-    drawPie(p.remaining, 'focus');
-    els.start.textContent = '▶ 시작';
-    els.pomoInfo.textContent = `🍅 오늘 ${p.sessions}세션`;
-  }
-  function syncPomoInputs(idle) {
-    const p = S.pomo;
-    if (els.pomoFocus && document.activeElement !== els.pomoFocus) els.pomoFocus.value = p.focusMin;
-    if (els.pomoBreak && document.activeElement !== els.pomoBreak) els.pomoBreak.value = p.breakMin;
-    if (!els.pieMin || !els.pieSec) return;
-    if (idle) {
-      els.pieMin.readOnly = false; els.pieSec.readOnly = false;
-      if (document.activeElement !== els.pieMin) els.pieMin.value = CT.pad2(p.phase === 'focus' ? p.focusMin : p.breakMin);
-      if (document.activeElement !== els.pieSec) els.pieSec.value = CT.pad2(p.phase === 'focus' ? p.focusSec : p.breakSec);
-    } else {
-      els.pieMin.readOnly = true; els.pieSec.readOnly = true;
-      const tot = Math.ceil(Math.max(0, (p.running ? p.endAt - Date.now() : p.remaining)) / 1000);
-      els.pieMin.value = CT.pad2(Math.floor(tot / 60));
-      els.pieSec.value = CT.pad2(tot % 60);
-    }
-  }
 
   function render() {
     if (!els.time) return;
     const m = S.mode;
     els.modes.querySelectorAll('button').forEach((b) => b.classList.toggle('on', b.dataset.mode === m));
     els.ringWrap.classList.toggle('pie-mode', m === 'pomo');
+    els.ringWrap.classList.toggle('digital-mode', m === 'digital');
     els.ringWrap.classList.toggle('break', m === 'pomo' && S.pomo.phase === 'break');
-    els.ringSvg.toggleAttribute('hidden', m === 'pomo');
+    /* r4: 디지털 타이머는 원형 테두리 없이 숫자만 초대형으로 — 링은 스톱워치에서만, 파이 원판은 파이 모드에서만 */
+    els.ringSvg.toggleAttribute('hidden', m !== 'stopwatch');
     if (els.pie) els.pie.toggleAttribute('hidden', m !== 'pomo');
     els.controls.hidden = false;
     if (els.titleRow) els.titleRow.hidden = m === 'stopwatch';
-    els.pomoCfg.hidden = m !== 'pomo';
     els.laps.hidden = m !== 'stopwatch';
     els.skip.hidden = m === 'digital';
+    els.skip.disabled = m === 'stopwatch' ? (S.sw.elapsed <= 0 && !S.sw.running) : false;   // 스톱워치를 거쳐도 파이 '건너뛰기'가 잠기지 않게
     if (m === 'pomo') ensurePieLoop();
 
     if (els.timeInputs) els.timeInputs.hidden = true;
-    if (els.pieRow) els.pieRow.hidden = m !== 'pomo';
-    if (els.center) els.center.hidden = m === 'pomo';
+    if (els.center) els.center.hidden = false;   // r4: 파이 모드에서도 원판 가운데에 남은 시간을 크게 보여 준다
     els.time.hidden = false;
     if (m === 'digital') {
       const d = S.digital;
@@ -265,7 +235,6 @@
       els.time.hidden = idle;
       els.timeInputs.hidden = !idle;
       if (idle) syncDigitalInputs();
-      setRing(els.prog, d.total ? rem / d.total : 0, els.knob);
       els.start.textContent = d.running ? '⏸ 일시정지' : (rem < d.total && rem > 0 ? '▶ 계속' : '▶ 시작');
       els.reset.textContent = '↺ 초기화';
     } else if (m === 'pomo') {
@@ -274,10 +243,13 @@
       const rem = p.running ? Math.max(0, p.endAt - Date.now()) : p.remaining;
       const idle = !p.running && rem === total;
       drawPie(rem, p.phase);
-      syncPomoInputs(idle);
+      els.label.hidden = false;
+      els.label.textContent = p.phase === 'break' ? '• ☕ 휴식 시간' : '• 남은 시간';
+      els.time.hidden = false;
+      els.time.textContent = fmt(rem);
+      els.timeInputs.hidden = true;
       els.start.textContent = p.running ? '⏸ 일시정지' : (rem < total && rem > 0 ? '▶ 계속' : '▶ 시작');
       els.skip.textContent = '⏭ 건너뛰기';
-      els.pomoInfo.textContent = p.phase === 'break' ? `☕ 휴식 시간 · 🍅 오늘 ${p.sessions}세션` : `🍅 오늘 ${p.sessions}세션`;
       els.prog.style.stroke = p.phase === 'focus' ? '#F4A928' : '#63B98A';
     } else {
       const w = S.sw;
@@ -437,9 +409,7 @@
       modes: $('#tmModes'), sound: $('#tmSound'), full: $('#tmFull'), ringWrap: $('#tmRingWrap'),
       prog: $('#tmRingProg'), knob: $('#tmRingKnob'), label: $('#tmLabel'), time: $('#tmTime'),
       timeInputs: $('#tmTimeInputs'), tmMin: $('#tmMin'), tmSec: $('#tmSec'),
-      pieRow: $('#tmPieRow'), pieMin: $('#tmPieMin'), pieSec: $('#tmPieSec'), pomoFocus: $('#tmPomoFocus'), pomoBreak: $('#tmPomoBreak'),
       start: $('#tmStart'), reset: $('#tmReset'), skip: $('#tmSkip'),
-      pomoCfg: $('#tmPomoCfg'), pomoInfo: $('#tmPomoInfo'),
       pie: $('#tmPieSvg'), pieSlice: $('#tmPieSlice'), pieTicks: $('#tmPieTicks'), pieNums: $('#tmPieNums'), pieKnob: $('#tmPieKnob'), pieNeedle: $('#tmPieNeedle'),
       laps: $('#tmLaps'), titleRow: $('#tmTitleRow'), title: $('#tmTitle'),
       ringSvg: $('#tmRingSvg'), analog: $('#tmAnalog'), center: $('#tmCenter'), clockFoot: $('#tmClockFoot'),
@@ -488,49 +458,13 @@
     els.start.addEventListener('click', toggleStart);
     els.reset.addEventListener('click', doReset);
     els.skip.addEventListener('click', doSecondary);
-    /* ── 숫자 직접 입력 (디지털 타이머 · 파이 타이머) — Enter 또는 ▶ 시작으로 바로 재생 ── */
+    /* ── 숫자 직접 입력 (디지털 타이머) — Enter 또는 ▶ 시작으로 바로 재생 ── */
     [els.tmMin, els.tmSec].forEach((inp) => {
       inp.addEventListener('input', () => { onlyDigits(inp, 2); applyDigitalInputs(); });
       inp.addEventListener('focus', () => { try { inp.select(); } catch (e) {} });
       inp.addEventListener('blur', () => { if (!inp.value) inp.value = '00'; render(); });
       inp.addEventListener('keydown', (e) => { if (e.key === 'Enter' && !e.isComposing) { e.preventDefault(); applyDigitalInputs(); toggleStart(); } });
     });
-    if (els.pieMin && els.pieSec) {
-      [els.pieMin, els.pieSec].forEach((inp) => {
-        inp.addEventListener('input', () => {
-          if (S.pomo.running) return;
-          onlyDigits(inp, 2);
-          applyPomoInputs(Number(els.pieMin.value || 0), Number(els.pieSec.value || 0));
-        });
-        inp.addEventListener('focus', () => { try { inp.select(); } catch (e) {} });
-        inp.addEventListener('blur', () => { render(); });
-        inp.addEventListener('keydown', (e) => {
-          if (e.key === 'Enter' && !e.isComposing) {
-            e.preventDefault();
-            applyPomoInputs(Number(els.pieMin.value || 0), Number(els.pieSec.value || 0));
-            if (!S.pomo.running) toggleStart();
-          }
-        });
-      });
-    }
-    if (els.pomoFocus) {
-      els.pomoFocus.addEventListener('input', () => {
-        onlyDigits(els.pomoFocus, 2);
-        applyPomoInputs(Number(els.pomoFocus.value || 0), S.pomo.focusSec);
-      });
-      els.pomoFocus.addEventListener('focus', () => { try { els.pomoFocus.select(); } catch (e) {} });
-      els.pomoFocus.addEventListener('keydown', (e) => { if (e.key === 'Enter' && !e.isComposing) { e.preventDefault(); applyPomoInputs(Number(els.pomoFocus.value || 0), S.pomo.focusSec); if (!S.pomo.running) toggleStart(); } });
-    }
-    if (els.pomoBreak) {
-      els.pomoBreak.addEventListener('input', () => {
-        onlyDigits(els.pomoBreak, 2);
-        const p = S.pomo; p.breakMin = CT.clamp(Number(els.pomoBreak.value || 1), 1, 30);
-        if (p.phase === 'break' && !p.running) p.remaining = pomoTotal('break');
-        savePieCfg(); render();
-      });
-      els.pomoBreak.addEventListener('focus', () => { try { els.pomoBreak.select(); } catch (e) {} });
-      els.pomoBreak.addEventListener('keydown', (e) => { if (e.key === 'Enter' && !e.isComposing) { e.preventDefault(); render(); if (!S.pomo.running) toggleStart(); } });
-    }
     if (els.title) {
       els.title.value = S.title;
       els.title.addEventListener('input', CT.debounce(() => {

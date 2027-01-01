@@ -4,7 +4,7 @@
 **https://yuuunjk.github.io/classtools/**
 
 - 홈 화면 이름: **교실 도구** (`manifest.json` · `standalone` · `orientation` 고정 없음)
-- 순수 정적 웹앱(HTML/CSS/JS) + 로컬 글꼴 **마포한아름체** + 오프라인 캐시(`sw.js`, `classtools-v1.1.0-r3`)
+- 순수 정적 웹앱(HTML/CSS/JS) + 로컬 글꼴 **마포한아름체** + 오프라인 캐시(`sw.js`, `classtools-v1.1.0-r4`)
 - 브라우저 기본 **앱 설치 / 홈 화면에 추가** 지원 (앱 화면 안에 설치 버튼은 없음)
 - 학생 명단·모든 기록은 **이 기기 브라우저(localStorage)에만** 저장 — 서버로 보내지 않음
 
@@ -27,12 +27,14 @@
 ## 저장소 구조
 
 ```
-index.html · manifest.json · sw.js · css/style-v110-r3.css
-js/v110/ util · audio · sprites · timer · checklist · board · notice · picker-r3 · clean · settings · app
+index.html · manifest.json · sw.js · css/style-v110-r4.css
+js/v110/ util · audio · sprites · timer · checklist · board · notice · picker-r4 · clean · settings · app
 fonts/MapoHanareum.woff2 · assets/racers_front/*.png (정면 캐릭터 16종) · assets/track/* (트랙 질감·풍경·결승 리본) · icons/
 ```
 
 ## 버전 기록
+
+- **v1.1.0 r4** — ① **디지털 타이머**: 원형 테두리(아크 링) 제거, 숫자(`07:30`) 화면 가득 초대형(≈265px) · 상단 활동 제목 대폭 확대(≈53px) · 클릭·타이핑 입력 유지 ② **파이 타이머**: 활동 제목 대폭 확대, 원판 아래 `분:초` 숫자 입력칸(집중/휴식 입력 포함) 제거 — 원판(바늘)을 마우스·터치로 돌려 시간 설정, 남은 시간은 원판 가운데 크게 표시, `▶ 시작 / ↻ 초기화 / ⏭ 건너뛰기`만 유지, 원판 확대 ③ **달리기 배경 만화풍 업그레이드**: 새 일러스트 트랙 타일(딸기빛 흙 트랙·블루 아스팔트·꽃밭 잔디·관중석 있는 레이싱 로드사이드) 세로 심리스 적용(스크롤 카메라·레인 정렬 유지) ④ **알림장**: 날짜(`1월 1일 (금요일)`) 대폭 확대(≈60px), 맨 아래 `＋ 줄 추가` 버튼·안내 문구 제거(Enter 새 줄은 유지) ⑤ **청소·1인1역**: `🪑 의자 올리기` 스위치·리본·배지 제거, 원형 테두리 제거 + 숫자(`07:00`) 초대형(≈214px), `추가 안내` 입력 영역 가운데 정렬 + 부드러운 크림·버터 음영·둥근 모서리. `v1.1.0` 유지·캐시만 `classtools-v1.1.0-r4`로 갱신(`css/style-v110-r4.css`, `js/v110/picker-r4.js` 경로 변경)
 
 - **v1.1.0 r3** — `개인 뽑기` 24조각 룰렛 라벨 각도 버그 수정: 방사형 라벨의 회전 중심을 원판 중심(0,0)이 아닌 제자리(0, y)로 바꿔 24조각 전부(전체 24명·남/여/홀수/짝수 12명) 이름이 자기 조각 정중앙에 1개씩 방사형으로 들어감(왼쪽 12조각 빔·겹침 0). 좌측 하단 컴팩트 세로 독 맨 위의 초록 칠판 로고 버튼을 걷어내 독을 더 아담하게(메뉴 7개 + ⚙️만). `v1.1.0` 유지·캐시만 `classtools-v1.1.0-r3`로 갱신(`css/style-v110-r3.css`, `js/v110/picker-r3.js` 경로 변경)
 
