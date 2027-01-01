@@ -1,10 +1,23 @@
-/* ═══ ⑤ 발표 뽑기 v1.1.0 — 🙋 개인 뽑기 · 👥 모둠 뽑기(룰렛) · 🔢 모둠 순서(정면 달리기) ═══
-   · 달리기: 위 → 아래 세로 평행 레인(2~8) · 정면 스프라이트(assets/racers_front) · 머리 위 풍선 번호 · 10m/20m/30m/40m 표식
+/* ═══ ⑤ 발표 뽑기 v1.1.0 r1 — 🙋 개인 뽑기 · 👥 모둠 뽑기(룰렛) · 🔢 모둠 순서(정면 달리기 + 스크롤 카메라) ═══
+   · 달리기: 100m 월드 + 스크롤 카메라 — 선두권을 따라가며 10m마다 거리 표식·점선·양옆 잔디/연석·깃발/콘/타이어가 위로 쏙쏙 흐름
+   · 레인: 위 → 아래 세로 평행(2~8) · 정면 스프라이트(assets/racers_front) · 머리 위 풍선 번호
+   · 막판 85~100m: 카메라가 결승선 뷰에서 멈추고(결승선 82% 높이) 체커기 결승선을 하나씩 밟고 통과
    · 완주: 나무 그루터기 ‘순위’ 시상대 중앙 블러 팝업 + 빵빠레 + 색종이
    · 모둠 뽑기·개인 룰렛: 파스텔 쇼룸 룰렛 + 전구 림 + 리본 포인터 + GO! 버튼                    */
 (function () {
   const CT = window.CT;
   const $ = CT.$;
+
+  /* ── 100m 월드 · 스크롤 카메라 상수 ── */
+  const RACE_M = 100;          // 트랙 전체 = 100m (10m 간격 거리 표식 10개)
+  const CAM_WIN = 27;          // 화면(레인 높이)에 담기는 월드 길이(m) — 작을수록 스크롤이 빠름
+  const CAM_PACK_Y = 0.52;     // 카메라 기준점이 화면에서 놓이는 높이 비율
+  const CAM_LEAD_W = 0.56;     // 기준점 = 선두 0.56 + 꼴찌 0.44 → 선두권을 따라가며 뒤 선수도 화면 안에
+  const CAM_RATE = 14;         // 카메라 추적 스무딩(1/s)
+  const FIN_Y = 0.82;          // 결승선이 멈춰 서는 화면 높이 비율
+  const WORLD_DMIN = -14;      // 월드 시작(출발선 뒤 대기 구간)
+  const WORLD_DMAX = 108;      // 월드 끝(결승선 지나 완주 구간)
+  const DASH_EVERY = 5;        // 거리 점선 간격(m)
 
   /* 룰렛 파스텔 팔레트 — 채도 낮고 따뜻하게 조화되는 8색 (버터·피치·세이지·스카이·라벤더·웜옐로·더스티로즈·민트) */
   const WHEEL_COLORS = ['#F6D9A8', '#F3B7A6', '#C3DEC6', '#B9D6EA', '#D6C7E8', '#F3E3A6', '#EFC7D3', '#B9DDD8'];
@@ -56,7 +69,7 @@
     personTheme: 'race', orderTheme: 'race',
     groups: null, racers: [], candidates: null, order: [], winner: null,
     token: 0, raf: 0, geo: null, liveKey: '', confettiRun: 0,
-    parts: [], fxCtx: null, leaderIdx: -1,
+    parts: [], fxCtx: null, leaderIdx: -1, camD: 0, ppm: 1, boostLvl: 0, finView: false, raceT: 0,
     wheel: { items: [], rotation: 0 }
   };
   let els = {};
@@ -199,7 +212,7 @@
   function buildRacers() {
     S.groups = CT.getGroups();
     const kind = themeKind();
-    const base = { p: 0, prevP: 0, T: 0, profile: null, finished: false, finishPos: 0, el: null, lastDust: 0, sprH: 0, sprW: 0, cx: 0, feetY: 0, startY: 0, finY: 0, over: 0 };
+    const base = { p: 0, prevP: 0, T: 0, profile: null, finished: false, finishPos: 0, el: null, lastDust: 0, sprH: 0, sprW: 0, cx: 0, feetY: 0, d: 0, coast: 0, coastMax: 0 };
     if (S.mode === 'person') {
       const stus = students(); const n = stus.length;
       let pool = [];
@@ -271,25 +284,98 @@
     els.track.style.top = Math.round(y) + 'px';
   }
 
+  /* ───────── 100m 월드(배경 트랙) + 거리 표식 + 스크롤 카메라 ───────── */
+  function worldHtml(g) {
+    const { ppm, dMin } = g;
+    const y = (d) => ((d - dMin) * ppm).toFixed(1);
+    let h = `<div class="pk-wverge l"></div><div class="pk-wverge r"></div>`;
+    /* 5m마다 가로 점선(10m마다 굵게) — 카메라와 함께 위로 흘러간다 */
+    for (let d = DASH_EVERY; d < RACE_M; d += DASH_EVERY) {
+      h += `<div class="pk-wline${d % 10 === 0 ? ' major' : ''}" style="top:${y(d)}px"></div>`;
+    }
+    /* 출발선 */
+    h += `<div class="pk-wsline" style="top:${y(0)}px"></div>`;
+    /* 체커기 결승선 + 양옆 체커 깃발 */
+    const fh = Math.round(CT.clamp(ppm * 0.72, 14, 24));
+    const finTop = ((RACE_M - dMin) * ppm - fh / 2).toFixed(1);
+    h += `<div class="pk-wfflag l" style="top:${finTop}px"></div><div class="pk-wfflag r" style="top:${finTop}px"></div>`;
+    h += `<div class="pk-wfinish" style="top:${finTop}px;height:${fh}px;--fch:${(fh / 2).toFixed(1)}px"></div>`;
+    /* 양옆 연석·잔디 위 응원 깃발·콘·타이어·풀숲 (전부 스크롤되는 장식) */
+    const cols = ['#F26D5B', '#F6B23E', '#4F95E8', '#5FB86A', '#E87BA4', '#8B5CD6'];
+    for (let i = 0, d = 4; d <= 96; d += 13, i++) {
+      h += `<i class="pk-wdeco flag ${i % 2 ? 'r' : 'l'}" style="top:${y(d)}px;--c:${cols[i % cols.length]}"></i>`;
+    }
+    for (let i = 0, d = 11; d <= 95; d += 16, i++) {
+      h += `<i class="pk-wdeco cone ${i % 2 ? 'l' : 'r'}" style="top:${y(d)}px"></i>`;
+    }
+    if (S.theme === 'car') {
+      for (let i = 0, d = 9; d <= 96; d += 15, i++) {
+        h += `<i class="pk-wdeco tire ${i % 2 ? 'r' : 'l'}" style="top:${y(d)}px"></i>`;
+      }
+      h += `<i class="pk-wdeco tire l" style="top:${y(-7)}px"></i><i class="pk-wdeco cone r" style="top:${y(-4)}px"></i>`;
+    } else {
+      for (let i = 0, d = 2; d <= 98; d += 8, i++) {
+        h += `<i class="pk-wdeco tuft ${i % 2 ? 'r' : 'l'}" style="top:${y(d + (i % 3) * 1.2)}px"></i>`;
+        if (i % 3 === 1) h += `<i class="pk-wdeco flower ${i % 2 ? 'l' : 'r'}" style="top:${y(d + 4)}px;--fc:${cols[(i * 2) % cols.length]}"></i>`;
+      }
+      h += `<i class="pk-wdeco flag l" style="top:${y(-6)}px;--c:#5FB86A"></i><i class="pk-wdeco tuft r" style="top:${y(-8)}px"></i>`;
+    }
+    return h;
+  }
+
+  function rulerHtml(g) {
+    const y = (d) => ((d - g.dMin) * g.ppm).toFixed(1);
+    let r = '';
+    for (let d = 0; d <= RACE_M; d += DASH_EVERY) r += `<i class="pk-rtick${d % 10 === 0 ? ' major' : ''}" style="top:${y(d)}px"></i>`;
+    r += `<div class="pk-rstart" style="top:${y(0)}px">출발</div>`;
+    for (let d = 10; d < RACE_M; d += 10) r += `<div class="pk-rmark" style="top:${y(d)}px">${d}m</div>`;
+    r += `<div class="pk-rmark fin" style="top:${y(RACE_M)}px">100m</div>`;
+    return r;
+  }
+
+  function buildWorld() {
+    const g = S.geo; if (!g || !els.world || !els.rulerWorld) return;
+    const h = ((g.dMax - g.dMin) * g.ppm).toFixed(1) + 'px';
+    els.world.style.height = h; els.world.innerHTML = worldHtml(g);
+    els.rulerWorld.style.height = h; els.rulerWorld.innerHTML = rulerHtml(g);
+  }
+
+  /* 월드 거리(m) → 레인 화면 y(px) */
+  function screenY(d) { return (d - S.camD) * S.geo.ppm; }
+  function syncWorld() {
+    const g = S.geo; if (!g || !els.world) return;
+    const ty = (-(S.camD - g.dMin) * g.ppm).toFixed(2) + 'px';
+    els.world.style.transform = `translate3d(0, ${ty}, 0)`;
+    els.rulerWorld.style.transform = `translate3d(0, ${ty}, 0)`;
+  }
+  function placeRunner(r, feetY) {
+    r.feetY = feetY;
+    if (!r.el) return;
+    r.el.style.transform = `translate3d(${r.cx.toFixed(1)}px, ${feetY.toFixed(1)}px, 0)`;
+  }
+
   function layoutRace() {
     if (!isRaceTheme(S.theme)) return;
     positionFrame();
     const tw = els.track.clientWidth, th = els.track.clientHeight;
     if (tw < 40 || th < 40) return;
     const n = S.racers.length;
-    if (!n) { els.ruler.innerHTML = ''; els.flines.innerHTML = ''; return; }
-    const rulerW = CT.clamp(Math.round(tw * 0.062), 30, 46);
+    if (!n) { els.world.innerHTML = ''; els.rulerWorld.innerHTML = ''; return; }
+    const rulerW = CT.clamp(Math.round(tw * 0.062), 34, 46);
+    const vergeW = CT.clamp(Math.round(tw * 0.034), 10, 40);
     const lanesW = tw - rulerW, lanesH = th;
     els.track.classList.toggle('car', S.theme === 'car');
     els.track.style.setProperty('--rw', rulerW + 'px');
-    const laneW = lanesW / n;
+    els.lanes.style.setProperty('--vw', vergeW + 'px');
+    const innerW = Math.max(60, lanesW - vergeW * 2);
+    const laneW = innerW / n;
     els.lanes.style.setProperty('--lw', laneW.toFixed(2) + 'px');
     const fs = CT.clamp(laneW * 0.15, 8.5, 13.5);
     els.runners.style.setProperty('--tag-fs', fs.toFixed(1) + 'px');
     els.runners.style.setProperty('--tag-max', Math.max(20, laneW - 6).toFixed(1) + 'px');
     els.runners.classList.toggle('tight', laneW < 58);
     els.runners.classList.toggle('grp', S.mode !== 'person');
-    const maxH = Math.min(lanesH * 0.23, 178);
+    const maxH = Math.min(lanesH * 0.21, 160);
     let maxSprH = 0;
     S.racers.forEach((r) => {
       const ch = charOf(r.charId);
@@ -299,37 +385,33 @@
       maxSprH = Math.max(maxSprH, r.sprH);
     });
     const tagH = fs * 1.95 + 8;
-    const startY = Math.min(lanesH * 0.44, maxSprH + tagH + 8);
-    const finY = lanesH - Math.max(18, fs + 8);
-    const dist = Math.max(80, finY - startY);
-    const yAt = (k) => startY + dist * (k / 4);
-    let ruler = `<div class="pk-rstart" style="top:${startY.toFixed(1)}px">출발</div>`;
-    for (let k = 1; k <= 4; k++) ruler += `<div class="pk-rmark${k === 4 ? ' fin' : ''}" style="top:${yAt(k).toFixed(1)}px">${k * 10}m</div>`;
-    els.ruler.innerHTML = ruler;
-    let fl = `<div class="pk-sline" style="top:${startY.toFixed(1)}px"></div>`;
-    for (let k = 1; k <= 3; k++) fl += `<div class="pk-dline" style="top:${yAt(k).toFixed(1)}px"></div>`;
-    fl += `<div class="pk-finish" style="top:${(finY - 7).toFixed(1)}px"></div>`;
-    els.flines.innerHTML = fl;
+    const startY = Math.max(maxSprH + tagH + 16, lanesH * 0.32);
+    const ppm = lanesH / CAM_WIN;                      // 1m = 몇 px
+    const camD0 = -(startY / ppm);                     // 출발선(0m)이 startY에 오는 카메라 위치
+    const camFin = RACE_M - (lanesH * FIN_Y) / ppm;    // 결승선(100m)이 82% 높이에 오는 카메라 위치
+    const vb = Math.max(8, Math.round(ppm * 1.6));     // 연석/잔디 블록 높이(px)
+    els.lanes.style.setProperty('--vb', vb + 'px');
+    S.geo = {
+      w: lanesW, h: lanesH, innerW, laneW, vergeW, rulerW, startY, ppm, win: CAM_WIN, dMin: WORLD_DMIN, dMax: WORLD_DMAX,
+      camD0, camFin, finY: lanesH * FIN_Y, finishM: RACE_M, tr: { env: S.theme === 'car' ? 'asphalt' : 'clay', kind: themeKind() }
+    };
+    S.ppm = ppm;
+    if (S.status === 'running') S.camD = CT.clamp(S.camD, camD0, camFin);
+    else S.camD = S.status === 'done' ? camFin : camD0;
+    if (S.status !== 'running') { S.finView = false; S.boostLvl = 0; els.track.classList.remove('fin-view'); if (els.speedFx) els.speedFx.style.opacity = '0'; }
+    buildWorld();
     S.racers.forEach((r, i) => {
-      r.cx = laneW * (i + 0.5); r.startY = startY; r.finY = finY;
+      r.cx = vergeW + laneW * (i + 0.5);
       if (r.el) {
         r.el.style.setProperty('--spr-h', r.sprH.toFixed(1) + 'px');
         r.el.style.setProperty('--w', r.sprW.toFixed(1) + 'px');
       }
-      if (S.status === 'done' && r.finished) placeRunner(r, finY + (r.finishPos === 1 ? 16 : 10));
-      else if (S.status === 'running') placeRunner(r, startY + r.p * dist + (r.over || 0));
-      else placeRunner(r, startY);
     });
-    S.geo = { w: lanesW, h: lanesH, laneW, startY, finY, dist, rulerW, tr: { env: S.theme === 'car' ? 'asphalt' : 'clay', kind: themeKind() } };
+    syncWorld();
+    S.racers.forEach((r) => placeRunner(r, screenY(r.d)));
     const cv = els.raceFx; const dpr = Math.min(window.devicePixelRatio || 1, 2);
     cv.width = Math.max(1, Math.round(lanesW * dpr)); cv.height = Math.max(1, Math.round(lanesH * dpr));
     S.fxCtx = cv.getContext('2d'); S.fxCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
-  }
-
-  function placeRunner(r, feetY) {
-    r.feetY = feetY;
-    if (!r.el) return;
-    r.el.style.transform = `translate3d(${r.cx.toFixed(1)}px, ${feetY.toFixed(1)}px, 0)`;
   }
 
   function renderRaceIdleUI() {
@@ -387,23 +469,23 @@
   function buildProfile(T) {
     const shapeR = Math.random();
     let shapeF;
-    if (shapeR < 0.28) shapeF = (tau) => 1.45 - 1.1 * Math.min(1, tau / 0.9);
-    else if (shapeR < 0.58) shapeF = (tau) => 0.65 + 0.9 * Math.pow(tau, 1.3);
-    else if (shapeR < 0.76) shapeF = (tau) => 0.85 + 0.4 * Math.sin(tau * Math.PI);
+    if (shapeR < 0.24) shapeF = (tau) => 1.10 - 0.17 * Math.min(1, tau / 0.75);
+    else if (shapeR < 0.50) shapeF = (tau) => 0.90 + 0.20 * Math.pow(tau, 1.15);
+    else if (shapeR < 0.72) shapeF = (tau) => 1 + 0.08 * Math.sin(tau * Math.PI);
     else shapeF = () => 1;
     const events = [];
-    const nBoost = CT.randInt(1, 3);
+    const nBoost = CT.randInt(1, 2);
     for (let i = 0; i < nBoost; i++) {
-      const a = CT.rand(0.04 * T, 0.62 * T);
-      events.push({ a, b: a + CT.rand(0.7, 1.5), amp: CT.rand(0.9, 2.6), kind: 'boost' });
+      const a = CT.rand(0.05 * T, 0.60 * T);
+      events.push({ a, b: a + CT.rand(0.40, 0.72), amp: CT.rand(0.16, 0.42), kind: 'boost' });
     }
-    const nStumble = Math.random() < 0.8 ? CT.randInt(1, 2) : 0;
+    const nStumble = Math.random() < 0.72 ? CT.randInt(1, 2) : 0;
     for (let i = 0; i < nStumble; i++) {
-      const a = CT.rand(0.1 * T, 0.72 * T);
-      events.push({ a, b: a + CT.rand(0.55, 1.1), amp: CT.rand(0.7, 0.93), kind: 'stumble' });
+      const a = CT.rand(0.10 * T, 0.70 * T);
+      events.push({ a, b: a + CT.rand(0.35, 0.62), amp: CT.rand(0.12, 0.32), kind: 'stumble' });
     }
-    const sprAmp = CT.rand(0.3, 2.2), sprStart = CT.rand(0.58, 0.78);
-    const dash = CT.rand(0.55, 1.9);
+    const sprAmp = CT.rand(0.08, 0.30), sprStart = CT.rand(0.62, 0.80);
+    const dash = CT.rand(0.86, 1.20);
     const w = (t) => {
       const tau = t / T;
       let v = shapeF(tau);
@@ -428,14 +510,15 @@
         const tau = t / T; let v = shapeF(tau);
         if (t < 0.55) v += (dash - 1) * 0.7;
         if (tau > sprStart) v += sprAmp * ((tau - sprStart) / (1 - sprStart));
-        if (stumble) v *= 0.42; else if (boost) v *= 1.55;
+        if (stumble) v *= 0.5; else if (boost) v *= 1.4;
         return { boost, stumble, factor: Math.max(0.15, v) };
       }
     };
   }
   function makeProfiles(n) {
-    const ts = []; let t = CT.rand(6.5, 7.1);
-    for (let i = 0; i < n; i++) { ts.push(t); t += CT.rand(0.16, 0.52); }
+    /* 100m 결승: 1위 ~6.1–6.4초, 차이는 0.06–0.13초씩 — 8명도 0.5초 안팎 간격으로 잇달아 결승선을 밟는다 */
+    const ts = []; let t = CT.rand(6.1, 6.4);
+    for (let i = 0; i < n; i++) { ts.push(t); t += CT.rand(0.06, 0.13); }
     const slots = CT.shuffle([...Array(n).keys()]);
     const profs = [];
     slots.forEach((ri, k) => { profs[ri] = buildProfile(ts[k]); });
@@ -530,7 +613,7 @@
   function runRace(token) {
     S.profiles = makeProfiles(S.racers.length);
     S.racers.forEach((r, i) => {
-      r.profile = S.profiles[i]; r.T = r.profile.T; r.finished = false; r.finishPos = 0; r.p = 0; r.prevP = 0; r.lastDust = 0; r.over = 0;
+      r.profile = S.profiles[i]; r.T = r.profile.T; r.finished = false; r.finishPos = 0; r.p = 0; r.prevP = 0; r.lastDust = 0; r.d = 0; r.coast = 0; r.coastMax = 0;
       r.phase = CT.rand(0, 3);
       if (!r.el) return;
       r.el.classList.add('running');
@@ -538,25 +621,30 @@
       const bn = r.el.querySelector('.runner-bounce'); if (bn) bn.style.transform = '';
       const ln = r.el.querySelector('.runner-lean'); if (ln) ln.style.transform = '';
     });
-    S.status = 'running'; S.order = []; S.finishCount = 0; S.liveKey = ''; S.leaderIdx = -1;
+    S.status = 'running'; S.order = []; S.finishCount = 0; S.liveKey = ''; S.leaderIdx = -1; S.raceT = 0;
+    S.boostLvl = 0; S.finView = false; els.track.classList.remove('fin-view');
     resetFx(); updateButtons();
     const start = performance.now(); let last = start;
     const g0 = S.geo; if (!g0) return;
+    S.camD = g0.camD0; syncWorld();
     const step = (now) => {
       if (token !== S.token) return;
       const dt = Math.min(0.05, Math.max(0.001, (now - last) / 1000)); last = now;
-      const t = (now - start) / 1000;
+      const t = (now - start) / 1000; S.raceT = t;
       let allDone = true;
       const ranked = [];
+      /* ① 각 선수의 월드 거리 d(m) = p × 100m (+ 완주 후 감속 구간) */
       S.racers.forEach((r, i) => {
         const pr = r.profile;
         const tt = Math.min(t, r.T);
         r.prevP = r.p;
         r.p = pr.pAt(tt);
         const st = pr.stateAt(tt);
+        r.st = st;
         if (t < r.T) allDone = false;
         else if (!r.finished) {
           r.finished = true; r.finishPos = ++S.finishCount;
+          r.coastMax = r.finishPos === 1 ? 2.4 : 1.8;
           if (r.el) {
             r.el.classList.remove('running', 'boosting', 'slow', 'fast');
             r.el.classList.add('finished');
@@ -566,10 +654,8 @@
           S.order.push(r);
           if (r.finishPos === 1) onFirstFinish(r);
         }
-        const over = r.finished ? (1 - Math.exp(-(t - r.T) * 4.2)) * (r.finishPos === 1 ? 16 : 10) : 0;
-        r.over = over;
-        const prevFeet = r.feetY;
-        const feetY = r.startY + r.p * (r.finY - r.startY) + over;
+        r.coast = r.finished ? r.coastMax * (1 - Math.exp(-(t - r.T) * 4.2)) : 0;
+        r.d = r.p * RACE_M + r.coast;
         if (r.el && !r.finished) {
           r.phase += dt * (5.2 + Math.min(7.5, st.factor * 4.6));
           const cyc = r.phase;
@@ -587,16 +673,32 @@
           r.el.classList.toggle('boosting', st.boost && t > 0.2);
           r.el.classList.toggle('slow', st.stumble);
         }
-        placeRunner(r, feetY);
-        r.speed = Math.abs(feetY - prevFeet) / dt;
-        r.st = st;
-        if (r.el && !r.finished && t > 0.05 && now - r.lastDust > (st.boost ? 42 : 78)) {
-          r.lastDust = now; emitDust(r, g0.tr.env, r.speed);
-          if (st.boost) emitSparks(r);
-        }
         ranked.push(r);
       });
+      const g = S.geo || g0;
       const sorted = ranked.slice().sort((a, b) => (b.finished ? 1e6 - b.finishPos : b.p) - (a.finished ? 1e6 - a.finishPos : a.p));
+      /* ② 스크롤 카메라 — 선두(0.56)~꼴찌(0.44) 기준점이 화면 52%에 오도록 따라가고, 결승선 뷰(camFin)에서 멈춘다 */
+      const anchorD = CAM_LEAD_W * sorted[0].d + (1 - CAM_LEAD_W) * sorted[sorted.length - 1].d;
+      const camTarget = Math.min(g.camFin, Math.max(g.camD0, anchorD - CAM_PACK_Y * CAM_WIN));
+      S.camD += (camTarget - S.camD) * (1 - Math.exp(-dt * CAM_RATE));
+      syncWorld();
+      /* 막판 결승선 뷰에 들어서면 결승선 반짝임 */
+      const nearFin = S.camD >= g.camFin - 0.12;
+      if (nearFin !== S.finView) { S.finView = nearFin; els.track.classList.toggle('fin-view', nearFin); }
+      /* 부스터! 스퍼트! — 달리는 선수 중 부스트가 터지면 카메라 스피드 라인을 살짝 올린다 */
+      const turbo = ranked.some((r) => !r.finished && r.st && r.st.boost);
+      S.boostLvl += ((turbo ? 1 : 0) - S.boostLvl) * (1 - Math.exp(-dt * 7));
+      if (els.speedFx) els.speedFx.style.opacity = (S.boostLvl * 0.9).toFixed(2);
+      S.racers.forEach((r) => {
+        const prevFeet = r.feetY;
+        const feetY = screenY(r.d);
+        placeRunner(r, feetY);
+        r.speed = Math.abs(feetY - prevFeet) / dt;
+        if (r.el && !r.finished && t > 0.05 && now - r.lastDust > (r.st.boost ? 42 : 78)) {
+          r.lastDust = now; emitDust(r, g.tr.env, r.speed);
+          if (r.st.boost) emitSparks(r);
+        }
+      });
       const leader = sorted[0];
       const li = leader ? leader.gIdx : -1;
       if (li !== S.leaderIdx) {
@@ -704,8 +806,11 @@
     }
     const winner = order[0];
     S.winner = winner; S.order = order;
+    /* 결승선 뷰에 카메라를 고정한 채 완주한 선수들을 결승선 너머에 세운다 */
+    if (S.geo) { S.camD = S.geo.camFin; syncWorld(); }
+    S.boostLvl = 0; if (els.speedFx) els.speedFx.style.opacity = '0';
     S.racers.forEach((r) => {
-      if (r.el && r.finished) placeRunner(r, r.finY + (r.finishPos === 1 ? 16 : 10));
+      if (r.el && r.finished) placeRunner(r, screenY(r.d));
     });
     if (winner && winner.el) winner.el.classList.add('win', 'leader');
     if (S.mode === 'person' && winner && S.exclude && !S.picked.includes(winner.sIdx)) {
@@ -979,6 +1084,7 @@
     els.wheelNow.textContent = '';
     els.wheelPicked.innerHTML = '';
     S.status = 'idle'; S.order = []; S.winner = null; S.liveKey = ''; S.leaderIdx = -1; S.parts = [];
+    S.boostLvl = 0; S.finView = false; els.track.classList.remove('fin-view'); if (els.speedFx) els.speedFx.style.opacity = '0';
     applyThemeView();
   }
 
@@ -1051,7 +1157,7 @@
       modes: $('#pkModes'), themes: $('#pkThemes'), themeTag: $('#pkThemeTag'), sound: $('#pkSound'), stage: $('#pkStage'),
       raceArena: $('#pkRaceArena'), wheelArena: $('#pkWheelArena'), arenaTop: $('#pkArenaTop'), arenaBadge: $('#pkArenaBadge'), wheelBadge: $('#pkWheelBadge'),
       exclude: $('#pkExclude'), excludeW: $('#pkExcludeW'), live: $('#pkLive'), liveTxt: $('#pkLiveTxt'), wheelLiveTxt: $('#pkWheelLiveTxt'),
-      groupPick: $('#pkGroupPick'), track: $('#pkTrack'), lanes: $('#pkLanes'), runners: $('#pkRunners'), flines: $('#pkFLines'), ruler: $('#pkRuler'),
+      groupPick: $('#pkGroupPick'), track: $('#pkTrack'), lanes: $('#pkLanes'), runners: $('#pkRunners'), world: $('#pkWorld'), rulerWorld: $('#pkRulerWorld'), ruler: $('#pkRuler'), speedFx: $('#pkSpeedFx'),
       raceFx: $('#pkRaceFx'), countdown: $('#pkCountdown'), fx: $('#pkFx'), fxW: $('#pkFxW'),
       result: $('#pkResult'), resultW: $('#pkResultW'), say: $('#pkSay'), ranks: $('#pkRanks'), go: $('#pkGo'), again: $('#pkAgain'),
       wheelWrap: $('#wheelWrap'), wheelSvg: $('#wheelSvg'), wheelPointer: $('#wheelPointer'), wheelHub: $('#wheelHubBtn'), wheelNow: $('#wheelNow'), wheelPicked: $('#wheelPicked')

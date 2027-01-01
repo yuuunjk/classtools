@@ -525,39 +525,98 @@ body.focus-notice .nt-exit{display:block;position:fixed;top:12px;right:14px;z-in
 .pk-gpick button.on{background:linear-gradient(180deg,#82BCFF,#4F95E8);border-color:#3A7DD0;box-shadow:0 2.5px 0 #2E6AB8;transform:scale(1.07)}
 .pk-gpick button:disabled{cursor:default}
 
-/* 위→아래 세로 평행 레인 트랙 */
+/* 위→아래 세로 평행 레인 · 100m 월드 + 스크롤 카메라 트랙 */
 .pk-track{
   position:absolute;left:8px;right:8px;bottom:8px;border-radius:16px;overflow:hidden;
   border:2.5px solid rgba(255,255,255,.88);box-shadow:0 6px 16px rgba(120,70,20,.24), inset 0 0 0 1px rgba(120,70,20,.08);
   background:linear-gradient(180deg,#E49362 0%,#DA8050 55%,#CE7446 100%);
 }
 .pk-track.car{background:linear-gradient(180deg,#74859B 0%,#627389 55%,#56687E 100%)}
-.pk-track::before{content:"";position:absolute;inset:0;pointer-events:none;background-image:radial-gradient(circle, rgba(255,255,255,.12) 1px, transparent 1.4px);background-size:14px 14px;opacity:.5}
-.pk-lanes{position:absolute;left:0;top:0;bottom:0;right:var(--rw,38px);overflow:hidden;--lw:120px}
+.pk-lanes{position:absolute;left:0;top:0;bottom:0;right:var(--rw,38px);overflow:hidden;--lw:120px;--vw:0px;--vb:24px}
 .pk-lanes::before{
-  content:"";position:absolute;inset:0;z-index:0;pointer-events:none;
+  content:"";position:absolute;left:var(--vw);right:var(--vw);top:0;bottom:0;z-index:0;pointer-events:none;
   background-image:
-    repeating-linear-gradient(90deg, transparent 0 calc(var(--lw) - 3px), rgba(255,255,255,.88) calc(var(--lw) - 3px) var(--lw)),
-    repeating-linear-gradient(90deg, rgba(255,255,255,.075) 0 var(--lw), rgba(0,0,0,.04) var(--lw) calc(var(--lw) * 2));
+    repeating-linear-gradient(90deg, transparent 0 calc(var(--lw) - 3px), rgba(255,255,255,.86) calc(var(--lw) - 3px) var(--lw)),
+    repeating-linear-gradient(90deg, rgba(255,255,255,.075) 0 var(--lw), rgba(0,0,0,.045) var(--lw) calc(var(--lw) * 2));
 }
-.pk-flines{position:absolute;inset:0;z-index:1;pointer-events:none}
-.pk-dline{position:absolute;left:0;right:0;height:0;border-top:2px dashed rgba(255,255,255,.42)}
-.pk-sline{position:absolute;left:0;right:0;height:0;border-top:3px solid rgba(255,255,255,.9);box-shadow:0 2px 0 rgba(255,255,255,.35)}
-.pk-finish{position:absolute;left:0;right:0;height:14px;background:repeating-conic-gradient(#2F2A24 0 25%, #FFFDF6 0 50%) 0 0/14px 14px;box-shadow:0 0 0 2px rgba(255,255,255,.9), 0 3px 8px rgba(60,30,0,.25)}
+/* 스크롤되는 월드(배경 트랙) — transform 은 JS가 카메라 위치에 맞춰 매 프레임 이동 */
+.pk-world{position:absolute;left:0;right:0;top:0;z-index:1;pointer-events:none;will-change:transform}
+.pk-world::before{content:"";position:absolute;inset:0;pointer-events:none;background-image:radial-gradient(circle, rgba(255,255,255,.14) 1px, transparent 1.4px);background-size:14px 14px;opacity:.55}
+/* 양옆 연석·잔디 — 월드와 함께 위로 흐른다 */
+.pk-wverge{position:absolute;top:0;bottom:0;width:var(--vw);z-index:0;pointer-events:none}
+.pk-wverge.l{left:0;background:repeating-linear-gradient(180deg,#7CC765 0 var(--vb),#6CBB58 var(--vb) calc(var(--vb) * 2));box-shadow:inset -2px 0 0 rgba(255,255,255,.7)}
+.pk-wverge.r{right:0;background:repeating-linear-gradient(180deg,#7CC765 0 var(--vb),#6CBB58 var(--vb) calc(var(--vb) * 2));box-shadow:inset 2px 0 0 rgba(255,255,255,.7)}
+.pk-track.car .pk-wverge.l{background:repeating-linear-gradient(180deg,#E8544A 0 var(--vb),#FFF6EA var(--vb) calc(var(--vb) * 2));box-shadow:inset -2px 0 0 rgba(24,28,40,.5)}
+.pk-track.car .pk-wverge.r{background:repeating-linear-gradient(180deg,#E8544A 0 var(--vb),#FFF6EA var(--vb) calc(var(--vb) * 2));box-shadow:inset 2px 0 0 rgba(24,28,40,.5)}
+/* 거리 점선(5m마다·10m마다 굵게) · 출발선 */
+.pk-wline{position:absolute;left:var(--vw);right:var(--vw);height:0;border-top:2px dashed rgba(255,255,255,.34);pointer-events:none}
+.pk-wline.major{border-top:3px dashed rgba(255,255,255,.62)}
+.pk-wsline{position:absolute;left:var(--vw);right:var(--vw);height:0;border-top:4px solid rgba(255,255,255,.95);box-shadow:0 2px 0 rgba(255,255,255,.35)}
+/* 체커기 결승선 + 양옆 체커 깃발 */
+.pk-wfinish{
+  position:absolute;left:0;right:0;z-index:2;pointer-events:none;
+  background:repeating-conic-gradient(#26221D 0 25%, #FFFDF6 0 50%) 0 0/var(--fch,10px) var(--fch,10px);
+  box-shadow:0 0 0 2.5px rgba(255,255,255,.96), 0 3px 12px rgba(40,20,0,.4), 0 -3px 12px rgba(255,225,140,.45);
+}
+.pk-track.fin-view .pk-wfinish{animation:finPulse .55s ease-out}
+@keyframes finPulse{0%{filter:brightness(1.75) drop-shadow(0 0 10px #FFE27A)}100%{filter:brightness(1)}}
+.pk-wfflag{position:absolute;width:var(--vw);height:clamp(30px, calc(var(--vw) * 1.9), 74px);transform:translateY(-100%);pointer-events:none;z-index:2}
+.pk-wfflag.l{left:0}
+.pk-wfflag.r{right:0;transform:translateY(-100%) scaleX(-1)}
+.pk-wfflag::before{content:"";position:absolute;left:20%;bottom:0;width:2.5px;height:100%;background:linear-gradient(180deg,#D7B07C,#7C5630);border-radius:2px}
+.pk-wfflag::after{content:"";position:absolute;left:calc(20% + 1px);top:4%;width:80%;height:46%;background:repeating-conic-gradient(#23201C 0 25%, #FFFDF6 0 50%) 0 0/calc(var(--vw) * 0.34) calc(var(--vw) * 0.34);border-radius:2px 5px 5px 2px;box-shadow:0 2px 4px rgba(30,15,0,.3);transform-origin:0 50%;animation:pkFlagWave .8s ease-in-out infinite alternate}
+/* 양옆 장식 — 응원 깃발·콘·타이어·풀숲·들꽃 (전부 월드와 함께 스크롤) */
+.pk-wdeco{position:absolute;width:var(--vw);height:var(--vw);transform:translateY(-50%);pointer-events:none;z-index:1}
+.pk-wdeco.l{left:0}
+.pk-wdeco.r{right:0}
+.pk-wdeco.flag{height:clamp(20px, calc(var(--vw) * 1.6), 66px)}
+.pk-wdeco.flag::before{content:"";position:absolute;left:24%;top:0;bottom:0;width:2.5px;background:linear-gradient(180deg,#D7B07C,#7C5630);border-radius:2px}
+.pk-wdeco.flag.r::before{left:auto;right:24%}
+.pk-wdeco.flag::after{content:"";position:absolute;left:calc(24% + 2px);top:9%;width:74%;height:40%;background:var(--c,#F26D5B);clip-path:polygon(0 0,100% 50%,0 100%);transform-origin:0 50%;animation:pkFlagWave .7s ease-in-out infinite alternate;filter:drop-shadow(0 1px 1px rgba(70,30,0,.3))}
+.pk-wdeco.flag.r::after{left:auto;right:calc(24% + 2px);clip-path:polygon(100% 0,0 50%,100% 100%);transform-origin:100% 50%}
+@keyframes pkFlagWave{0%{transform:scaleX(.9) skewY(-4deg)}100%{transform:scaleX(1) skewY(4deg)}}
+.pk-wdeco.cone{height:clamp(14px, calc(var(--vw) * 1.05), 44px)}
+.pk-wdeco.cone::before{content:"";position:absolute;left:24%;right:24%;top:0;bottom:0;background:linear-gradient(180deg,#FF8A3C 0 30%,#FFF7EC 30% 48%,#FF7A2E 48% 100%);clip-path:polygon(50% 0,96% 100%,4% 100%);filter:drop-shadow(0 1px 1px rgba(80,30,0,.32))}
+.pk-wdeco.cone::after{content:"";position:absolute;left:12%;right:12%;bottom:-2px;height:16%;background:#C9541B;border-radius:2px}
+.pk-wdeco.tire::before{content:"";position:absolute;inset:8%;border-radius:50%;background:radial-gradient(circle at 50% 50%, #5A6170 0 24%, #CDD3DC 25% 38%, #23252C 39% 100%);box-shadow:0 2px 3px rgba(0,0,0,.4), inset 0 0 0 2px #17181D}
+.pk-wdeco.tire::after{content:"";position:absolute;left:12%;right:12%;top:8%;height:28%;border-radius:50%;border-top:2px solid rgba(255,255,255,.2)}
+.pk-wdeco.tuft{height:clamp(10px, calc(var(--vw) * 0.55), 22px)}
+.pk-wdeco.tuft::before{content:"";position:absolute;left:10%;right:10%;top:0;bottom:0;background:linear-gradient(180deg,#8BD873,#4C9E56);clip-path:polygon(0 100%,10% 30%,24% 100%,38% 8%,54% 100%,70% 26%,86% 100%,95% 44%,100% 100%);opacity:.95}
+.pk-wdeco.flower{height:clamp(8px, calc(var(--vw) * 0.42), 18px)}
+.pk-wdeco.flower::before{content:"";position:absolute;left:50%;top:50%;width:74%;aspect-ratio:1/1;transform:translate(-50%,-50%);border-radius:50%;background:radial-gradient(circle, #FFE066 0 30%, var(--fc,#F7A8B8) 31% 100%);box-shadow:0 1px 2px rgba(60,40,0,.28)}
 .pk-race-fx{position:absolute;inset:0;width:100%;height:100%;display:block;pointer-events:none;z-index:2}
+/* 부스터! 스퍼트! 발동 순간 카메라 스피드 라인 오버레이 */
+.pk-speedfx{position:absolute;inset:0;z-index:2;pointer-events:none;opacity:0;overflow:hidden;will-change:opacity}
+.pk-speedfx i{position:absolute;top:-34%;width:3px;height:30%;border-radius:99px;background:linear-gradient(180deg,rgba(255,255,255,0) 0%,rgba(255,255,255,.86) 45%,rgba(255,255,255,0) 100%);animation:pkStreak .42s linear infinite}
+.pk-speedfx i:nth-child(1){left:5%;height:24%;animation-duration:.36s}
+.pk-speedfx i:nth-child(2){left:13%;height:33%;animation-duration:.44s;animation-delay:-.12s}
+.pk-speedfx i:nth-child(3){left:21%;height:20%;animation-duration:.33s;animation-delay:-.24s}
+.pk-speedfx i:nth-child(4){left:30%;height:36%;animation-duration:.46s;animation-delay:-.06s}
+.pk-speedfx i:nth-child(5){left:39%;height:26%;animation-duration:.38s;animation-delay:-.2s}
+.pk-speedfx i:nth-child(6){left:48%;height:31%;animation-duration:.41s;animation-delay:-.3s}
+.pk-speedfx i:nth-child(7){left:56%;height:22%;animation-duration:.35s;animation-delay:-.16s}
+.pk-speedfx i:nth-child(8){left:65%;height:35%;animation-duration:.45s;animation-delay:-.02s}
+.pk-speedfx i:nth-child(9){left:74%;height:27%;animation-duration:.39s;animation-delay:-.27s}
+.pk-speedfx i:nth-child(10){left:82%;height:32%;animation-duration:.43s;animation-delay:-.1s}
+.pk-speedfx i:nth-child(11){left:90%;height:23%;animation-duration:.34s;animation-delay:-.21s}
+.pk-speedfx i:nth-child(12){left:96%;height:29%;animation-duration:.4s;animation-delay:-.32s}
+@keyframes pkStreak{0%{transform:translateY(0);opacity:0}12%{opacity:1}80%{opacity:1}100%{transform:translateY(-520%);opacity:0}}
 .pk-runners{position:absolute;inset:0;z-index:3;pointer-events:none;--tag-fs:12px;--tag-max:120px}
 .pk-ruler{
-  position:absolute;right:0;top:0;bottom:0;width:var(--rw,38px);z-index:4;pointer-events:none;
-  background:linear-gradient(180deg, rgba(255,250,238,.92), rgba(255,243,222,.84));
+  position:absolute;right:0;top:0;bottom:0;width:var(--rw,38px);z-index:4;pointer-events:none;overflow:hidden;
+  background:linear-gradient(180deg, rgba(255,250,238,.94), rgba(255,243,222,.88));
   border-left:2.5px solid rgba(255,255,255,.9);
 }
+.pk-rworld{position:absolute;left:0;right:0;top:0;will-change:transform}
+.pk-rtick{position:absolute;left:0;width:24%;height:0;border-top:1.5px solid rgba(170,125,70,.45)}
+.pk-rtick.major{width:40%;border-top:2px solid rgba(140,95,45,.68)}
 .pk-rmark,.pk-rstart{
   position:absolute;left:50%;transform:translate(-50%,-50%);font-size:clamp(8.5px, 1.1vw, 11.5px);font-weight:700;
   color:#7A4A14;background:#FFF9EC;border:1.5px solid #E7C78E;border-radius:999px;padding:1px 5px;white-space:nowrap;
   line-height:1.25;box-shadow:0 1px 3px rgba(90,60,20,.18);
 }
 .pk-rstart{color:#2F7A45;border-color:#9CD3A8;background:#F0FAF1;font-size:clamp(8px, .95vw, 10px)}
-.pk-rmark.fin{background:#FFF0C2;border-color:#E9A23B;color:#8A4B05}
+.pk-rmark.fin{background:#FFF0C2;border-color:#E9A23B;color:#8A4B05;font-weight:700}
 
 /* 달리기 선수 — 정면 캐릭터 + 머리 위 풍선 번호 배지 */
 .runner{position:absolute;left:0;top:0;width:0;height:0;will-change:transform;--anim:.2s;--w:96px;--spr-h:96px;z-index:1;pointer-events:none}
@@ -1065,7 +1124,6 @@ body.focus-clean .cln-full-btn{position:absolute;right:14px;top:14px;z-index:5}
   .pk-track{left:5px;right:5px;bottom:5px;border-radius:12px;border-width:2px}
   .pk-ruler{border-left-width:2px}
   .pk-rmark,.pk-rstart{font-size:8px;padding:0 3px;border-width:1px}
-  .pk-finish{height:11px;background-size:11px 11px}
   .runner .stumble-tag{font-size:9.5px}
   .pk-say{font-size:12.5px;white-space:normal}
   .pk-bottom{gap:5px}
