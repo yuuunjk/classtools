@@ -1392,9 +1392,9 @@ body.focus-clean .pw-slot{display:none!important}
 .cln-note-lbl{font-size:13px;font-weight:700;color:#8A6E48;padding:0;text-align:center;letter-spacing:.02em}
 .cln-note-wrap{position:relative;flex:1;width:100%;min-width:0;min-height:86px;border-radius:16px;--notefs:36px;transition:background .15s}
 .cln-note-wrap:focus-within{background:rgba(255,248,232,.5)}
-.cln-note-mirror{position:absolute;inset:0;padding:10px 12px;overflow:hidden;pointer-events:none;font-family:var(--font);font-size:var(--notefs);font-weight:700;line-height:1.3;color:#3B2A1A;letter-spacing:-.01em;text-align:center;white-space:pre-wrap;overflow-wrap:break-word;word-break:break-word}
-.cln-note-mirror .hl{background:linear-gradient(180deg,#FFF1CC 0%,#FFE3A6 100%);-webkit-box-decoration-break:clone;box-decoration-break:clone;border-radius:.2em;padding:.05em 0;box-shadow:0 0 0 .14em rgba(255,231,176,.95)}
-.cln-note-area{position:absolute;inset:0;width:100%;height:100%;margin:0;resize:none;border:0;outline:none;background:transparent;box-shadow:none;font-family:var(--font);font-size:var(--notefs);font-weight:700;line-height:1.3;color:transparent;caret-color:#3B2A1A;letter-spacing:-.01em;text-align:center;padding:10px 12px;overflow:hidden;white-space:pre-wrap;overflow-wrap:break-word;word-break:break-word}
+.cln-note-mirror{position:absolute;inset:0;padding:8px 12px;overflow:hidden;pointer-events:none;font-family:var(--font);font-size:var(--notefs);font-weight:700;line-height:1.62;color:#3B2A1A;letter-spacing:-.01em;text-align:center;white-space:pre-wrap;overflow-wrap:break-word;word-break:break-word}
+.cln-note-mirror .hl{background:linear-gradient(180deg,#FFF1CC 0%,#FFE3A6 100%);-webkit-box-decoration-break:clone;box-decoration-break:clone;border-radius:.24em;padding:.02em .14em;box-shadow:none}
+.cln-note-area{position:absolute;inset:0;width:100%;height:100%;margin:0;resize:none;border:0;outline:none;background:transparent;box-shadow:none;font-family:var(--font);font-size:var(--notefs);font-weight:700;line-height:1.62;color:transparent;caret-color:#3B2A1A;letter-spacing:-.01em;text-align:center;padding:8px 12px;overflow:hidden;white-space:pre-wrap;overflow-wrap:break-word;word-break:break-word}
 .cln-note-area::selection{background:rgba(245,166,35,.3)}
 .cln-note-area::placeholder{color:#C6AF88;font-weight:700;font-size:clamp(15px, 2.2vh, 20px);letter-spacing:-.01em}
 .cln-check-card{gap:6px}

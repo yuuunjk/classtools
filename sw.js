@@ -1,7 +1,7 @@
-/* 교실 도구 · classtools v1.2.0 (정글 드롭 개인 뽑기 · 정글 BGM · NN초 전 알림 · 추가 안내 자동 폰트)  (https://yuuunjk.github.io/classtools/)
+/* 교실 도구 · classtools v1.2.0 r1 (정글 드롭 전체맵 재구현 — 화석 터널·회전 뼈다귀·화난 원숭이·바나나·전원 너구리·선두 그룹 카메라 · 테마별 레이싱 BGM · 시나리오 C 엎치락뒤치락 · 청소 음영 줄 간격)  (https://yuuunjk.github.io/classtools/)
    앱 껍데기(HTML·CSS·JS·폰트·캐릭터 스프라이트·아이콘)는 캐시하고,
    화면(navigation)은 네트워크를 먼저 본다 → 새 버전을 올리면 다음에 열 때 바로 반영된다. */
-const CACHE = 'classtools-v1.2.0';
+const CACHE = 'classtools-v1.2.0-r1';
 const ASSETS = [
   './',
   './index.html',
@@ -24,6 +24,7 @@ const ASSETS = [
   './fonts/MapoHanareum.woff2',
   './assets/drop/monkey.png',
   './assets/drop/raccoon.png',
+  './assets/drop/angry_monkey.png',
   './assets/racers_front/turtle.png',
   './assets/racers_front/rabbit.png',
   './assets/racers_front/fox.png',

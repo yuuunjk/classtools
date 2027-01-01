@@ -1,20 +1,53 @@
-/* ═══ 교실 도구 · 🙋 개인 뽑기 — 정글 물리 드롭 2D 엔진 (v1.2.0) ═══
+/* ═══ 교실 도구 · 🙋 개인 뽑기 — 정글 물리 드롭 2D 엔진 (v1.2.0 r1) ═══
    DOM 없이 순수 물리만 담당한다(그리기·소리·UI 는 drop-game.js / picker.js).
-   · 강체 원형(학생) + 캡슐 세그먼트 벽/흙 경사로 + 회전하는 OBB 토템·돌 블록 + 원형 버섯 범퍼
-   · 고정 서브스텝(1/240초)으로 벽 뚫림 0 · 끼임 탈출 넛지 · 30초 안에 전원 결승 통과 보장
-   · 월드(세로형 정글 코스): 출발 잔디 → 지그재그 흙 동굴 → 정글 핀볼 → 폭포 깔때기 결승
+   · 강체 원형(학생 = 전원 너구리) + 캡슐 세그먼트(터널 벽·흙 섬·잔디 경사·폭포 수로)
+     + 천천히 흔들리는 OBB 토템·돌 블록 + 원형 버섯/화난 원숭이 범퍼 + 바나나 껍질 + 빙글빙글 회전하는 뼈다귀 바
+   · 고정 서브스텝(1/240초)으로 벽 뚫림 0 · 끼임 탈출 넛지 · 35초 안에 전원 결승 통과 보장
+   · 월드(참고 영상 1134·전체맵 사진 그대로, 세로형 정글 코스):
+       출발 잔디(야자수·화난 원숭이 범퍼 2·바나나·회전 뼈다귀 2·초록 지붕 쐐기) →
+       흙 동굴(갈라지는 안개굴 터널 미로·티라노/암모나이트 섬·출구 회전 뼈다귀 3) →
+       정글 핀볼(토템·돌 블록 2줄 + 버섯 범퍼 2줄) → 폭포 V 깔때기 → 거품 폭포 수로 결승
    · 좌표는 월드 단위(px), y 가 아래로 증가한다. */
 (function () {
   const CT = (window.CT = window.CT || {});
 
-  const W = 860, H = 3700, CX = W / 2, R0 = 25;
-  const Z_START = 400;     // 출발 잔디 구역 끝
-  const Z_CAVE = 1540;     // 흙 동굴 구역 끝 · 정글 핀볼 시작
-  const Z_PIN = 2560;      // 핀볼 구역 끝 · 폭포 깔때기 시작
-  const WATER_Y = 2886;    // 폭포 수면
-  const FINISH_Y = 3360;   // 결승선
+  const W = 860, H = 5830, CX = W / 2, R0 = 25;
+  const Z_START = 1505;    // 출발 잔디 끝 · 흙 동굴 터널 입구
+  const Z_CAVE = 4006;     // 흙 동굴(터널 미로·출구 뼈다귀) 끝 · 정글 핀볼 시작
+  const Z_PIN = 5087;      // 핀볼 구역 끝 · 폭포 깔때기 시작
+  const WATER_Y = 5240;    // 폭포 수면 (V 깔때기 안쪽)
+  const CONV_Y = 5480;     // V 깔때기가 폭포 수로 폭(300~560)으로 좁혀지는 곳
+  const CH_L = 300, CH_R = 560;
+  const FINISH_Y = 5720;   // 결승선
   const GRAV = 2420;
   const VMAX = 1750;
+
+  /* ───────── 코스 튜닝값 (참고 영상 1134 · 전체맵 사진 실측 비율) ─────────
+     핀볼: 한 변 ≈88px 블록(반 44) 5개·4개를 190px 간격 2줄로 엇갈리게,
+     버섯 범퍼 2줄×2개, 회전 뼈다귀(출발 2·동굴 출구 3), 화난 원숭이 범퍼 2, 바나나 껍질 1. */
+  const TUNE = {
+    blk: 44, sway: 0.05, eTotem: 0.8, eBlock: 0.72, blkMu: 0.10,
+    rows: [
+      { y: 4346, xs: [10, 226, 434, 638, 850], totem: [0, 1, 0, 1, 0], tilt: [0.12, -0.16, 0.18, -0.16, 0.2] },
+      { y: 4536, xs: [120, 330, 536, 746], totem: [1, 0, 1, 0], tilt: [0.2, 0.2, -0.2, -0.2] }
+    ],
+    bumps: [[225, 4793, 50], [641, 4793, 50], [110, 4922, 50], [433, 4922, 50]],
+    bumpE: 1.12, bumpKick: 560,
+    /* 회전 뼈다귀 바 — [x, y, 반길이, 회전각속도(rad/s), 시작각] */
+    bones: [
+      [205, 1300, 92, -1.9, 0.36], [655, 1300, 92, 1.9, -0.36],
+      [190, 3785, 92, 2.0, 0.2], [430, 3768, 92, -2.2, 1.1], [665, 3785, 92, 2.0, -0.3]
+    ],
+    boneR: 15, boneE: 0.62, boneKick: 430,
+    /* 화난 원숭이 범퍼 2 (출발 잔디 좌우 벽) · 바나나 껍질 1 (가운데) */
+    angry: [[34, 1118, 56], [826, 1118, 56]], angryE: 1.05, angryKick: 470,
+    banana: [430, 1146, 34], bananaSlip: 330,
+    /* 동굴 터널 벽 — 흙벽에 스치며 미끄-얼 천천히 내려오도록 마찰·공기저항 */
+    tunR: 10, tunE: 0.14, tunMu: 1.4, caveDrag: 2.2,
+    funnelMu: 5.0,
+    waterG: 0.058, waterCap: 250,
+    nudgePop: 320, nudgeVx: 340, nudgePull: 0.5
+  };
   const VIEW_H = 860;      // 화면에 담는 최대 월드 높이(세로) — 폰처럼 좁은 화면에서 확대 기준
   const SUB = 1 / 240;     // 고정 서브스텝
 
@@ -31,73 +64,125 @@
     };
   }
 
+  /* ───────── 동굴 터널 지형(전체맵 사진 그대로) ─────────
+     흙(연한 갈색)을 파낸 짙은 터널 — 흙 덩어리(섬)들을 닫힌 다각형으로 두고 그 테두리가 터널 벽이다.
+     · island1  : 맨 위 가운데 큰 섬(티라노 뼈 화석 + 암모나이트) — 좌우 두 줄기 터널이 감싸 내려간다
+     · island2  : 중단 X 교차 뒤의 큰 지그재그 흙띠 (좌 벽 터널과 가운데 터널을 가른다)
+     · island3a/3b : 오른쪽 작은 다이아몬드 섬 2개
+     · rightBand : 오른쪽 벽에 붙은 굽이치는 흙띠
+     · bottomGem : 출구 직전 작은 다이아몬드 섬
+     좌·우 바깥 벽(x=0, x=W)은 모든 구간에서 벽돌 흙벽이다. */
+  const CAVE = {
+    island1: [[295, 1505], [541, 1505], [541, 1747], [602, 1850], [602, 1940], [646, 2062], [694, 2120], [694, 2255],
+      [666, 2328], [626, 2401], [585, 2473], [545, 2546], [505, 2640], [462, 2715], [420, 2765],
+      [378, 2715], [335, 2640], [295, 2546], [254, 2473], [214, 2401], [174, 2328], [145, 2255], [145, 2120],
+      [194, 2062], [237, 1940], [237, 1850], [295, 1747]],
+    island2: [[244, 2822], [266, 2836], [283, 2861], [307, 2909], [335, 2957], [363, 3006], [388, 3054], [436, 3151],
+      [412, 3199], [384, 3248], [367, 3272], [355, 3296], [331, 3345], [347, 3393], [350, 3442], [404, 3490],
+      [432, 3538], [424, 3587], [396, 3635], [360, 3700],
+      [323, 3635], [299, 3587], [271, 3538], [246, 3490], [190, 3442], [194, 3393], [174, 3345], [198, 3296],
+      [210, 3272], [226, 3248], [250, 3199], [279, 3151], [234, 3054], [206, 3006], [178, 2957], [182, 2909],
+      [206, 2861], [222, 2836]],
+    island3a: [[548, 2855], [596, 2945], [548, 3038], [500, 2945]],
+    island3b: [[580, 3125], [642, 3290], [580, 3455], [518, 3290]],
+    rightBand: [[860, 2280], [852, 2340], [799, 2473], [763, 2546], [707, 2643], [666, 2715], [690, 2788],
+      [719, 2836], [731, 2861], [759, 2909], [771, 2957], [771, 3272], [751, 3393], [723, 3442], [694, 3490],
+      [666, 3538], [610, 3587], [703, 3635], [731, 3684], [755, 3732], [786, 3790], [860, 3782]],
+    bottomGem: [[455, 3870], [489, 3920], [455, 3970], [421, 3920]],
+    /* 터널 입구 옆 바깥 흙벽 — 두 줄기 터널이 바깥으로 꺾이며 벽 쪽에 남는 흙 */
+    leftDirt: [[0, 1408], [113, 1505], [113, 1747], [97, 1771], [77, 1795], [65, 1820], [65, 1941], [44, 1965], [24, 1989], [16, 2013], [4, 2037], [0, 2045]],
+    rightDirt: [[860, 1408], [723, 1505], [723, 1747], [743, 1771], [763, 1795], [771, 1820], [775, 1844], [775, 1941], [795, 1965], [812, 1989], [856, 2013], [860, 2030]]
+  };
+
   /* ───────── 코스(충돌체) 만들기 ───────── */
-  function buildCourse() {
-    const segs = [], boxes = [], mushrooms = [];
+  function buildCourse(tune) {
+    const T = Object.assign({}, TUNE, tune || {});
+    const segs = [], boxes = [], mushrooms = [], spinners = [];
     const seg = (x1, y1, x2, y2, o) => {
       const s = Object.assign({ x1, y1, x2, y2, r: 14, e: 0.35, mu: 0.45, kind: 'ramp', collide: true }, o || {});
       s.minX = Math.min(x1, x2) - s.r; s.maxX = Math.max(x1, x2) + s.r;
       s.minY = Math.min(y1, y2) - s.r; s.maxY = Math.max(y1, y2) + s.r;
       segs.push(s); return s;
     };
+    const polyWall = (pts, o) => {
+      for (let i = 0; i < pts.length; i++) {
+        const a = pts[i], b = pts[(i + 1) % pts.length];
+        seg(a[0], a[1], b[0], b[1], o);
+      }
+    };
 
-    /* 양옆 바깥 벽 — 출발 ~ 깔때기 입구까지 */
-    seg(2, 0, 2, Z_PIN, { r: 2, e: 0.32, mu: 0.5, kind: 'wall' });
-    seg(W - 2, 0, W - 2, Z_PIN, { r: 2, e: 0.32, mu: 0.5, kind: 'wall' });
+    /* 양옆 바깥 벽 — 출발 ~ 결승까지 */
+    seg(2, 0, 2, H, { r: 2, e: 0.28, mu: 0.45, kind: 'wall' });
+    seg(W - 2, 0, W - 2, H, { r: 2, e: 0.28, mu: 0.45, kind: 'wall' });
 
-    /* 출발 → 가운데로 모으는 깔때기(깔때기 턱) */
-    seg(0, 392, 255, 470, { r: 14, e: 0.10, mu: 0.5, kind: 'ramp' });
-    seg(W, 392, W - 255, 470, { r: 14, e: 0.10, mu: 0.5, kind: 'ramp' });
+    /* ① 출발 잔디 아래 초록 지붕 쐐기(▲) — 원숭이들을 좌·우 두 터널로 확실히 가른다
+       가운데 뾰족한 지붕 + 좌우 바깥 어깨 경사로 터널 입구 두 곳(113~295 · 541~723)으로 모은다 */
+    seg(0, 1408, 113, Z_START, { r: 12, e: 0.06, mu: 0.4, kind: 'ramp' });
+    seg(W, 1408, 723, Z_START, { r: 12, e: 0.06, mu: 0.4, kind: 'ramp' });
+    seg(CX - 12, 1372, 295, Z_START, { r: 12, e: 0.06, mu: 0.4, kind: 'roof' });
+    seg(CX + 12, 1372, 541, Z_START, { r: 12, e: 0.06, mu: 0.4, kind: 'roof' });
+    seg(CX - 12, 1372, CX + 12, 1372, { r: 12, e: 0.06, mu: 0.4, kind: 'roof' });
 
-    /* 지그재그 흙 동굴 — 좌·우 벽에 번갈아 붙은 4개의 큰 흙 경사로 */
-    seg(0, 505, 575, 745, { r: 22, e: 0.10, mu: 0.55, kind: 'ramp' });
-    seg(W, 790, 295, 1010, { r: 22, e: 0.10, mu: 0.55, kind: 'ramp' });
-    seg(0, 1075, 575, 1305, { r: 22, e: 0.10, mu: 0.55, kind: 'ramp' });
-    seg(W, 1350, 430, 1545, { r: 22, e: 0.10, mu: 0.55, kind: 'ramp' });
+    /* ② 흙 동굴 — 터널 입구 좌우 벽 + 바깥 흙벽 + 섬·흙띠 테두리가 곧 터널 벽 */
+    const TW = { r: T.tunR, e: T.tunE, mu: T.tunMu, kind: 'tunnel' };
+    const lineWall = (pts) => { for (let i = 0; i < pts.length - 1; i++) seg(pts[i][0], pts[i][1], pts[i + 1][0], pts[i + 1][1], TW); };
+    lineWall(CAVE.leftDirt);
+    lineWall(CAVE.rightDirt);
+    polyWall(CAVE.island1, TW);
+    polyWall(CAVE.island2, TW);
+    polyWall(CAVE.island3a, TW);
+    polyWall(CAVE.island3b, TW);
+    polyWall(CAVE.rightBand, TW);
+    polyWall(CAVE.bottomGem, TW);
 
-    /* 출발 가운데 마름모 분할 장애물 (동굴 입구) */
-    boxes.push({ x: CX, y: 482, hx: 48, hy: 48, base: Math.PI / 4, ang: Math.PI / 4, amp: 0, spd: 0, phase: 0, dir: 1, e: 0.2, mu: 0.45, kind: 'ramp', r: Math.hypot(48, 48) });
+    /* ③ 빙글빙글 회전하는 뼈다귀 바 (출발 2 · 동굴 출구 3) — 실제 각속도로 돌며 너구리를 톡! 쳐 낸다 */
+    T.bones.forEach(([x, y, len, w, a0]) => {
+      spinners.push({ x, y, len, r: T.boneR, w, a0, ang: a0, e: T.boneE, kick: T.boneKick, kind: 'bone' });
+    });
 
-    /* 정글 핀볼 — 회전하는 토템(노랑 웃는 얼굴) · 돌(파란 소용돌이) 블록 11개 */
-    const blocks = [
-      [134, 1880, 1], [332, 1880, -1], [528, 1880, 1], [726, 1880, -1],
-      [233, 2035, -1], [430, 2035, 1], [627, 2035, -1],
-      [134, 2185, -1], [332, 2185, 1], [528, 2185, -1], [726, 2185, 1]
-    ];
-    blocks.forEach(([x, y, dir], i) => {
-      const totem = (i % 2 === 0);
+    /* ④ 출발 잔디 — 좌우 벽의 빨간 화난 원숭이 범퍼 2 + 가운데 노란 바나나 껍질 */
+    T.angry.forEach(([x, y, r]) => {
+      mushrooms.push({ x, y, r, e: T.angryE, kick: T.angryKick, kind: 'angry', popT: -9, popDir: 0 });
+    });
+    mushrooms.push({ x: T.banana[0], y: T.banana[1], r: T.banana[2], e: 0.4, kick: 0, slip: T.bananaSlip, kind: 'banana', popT: -9, popDir: 0 });
+
+    /* ⑤ 정글 핀볼 — 큰 토템(노랑 웃는 얼굴)·돌(파란 소용돌이) 블록 2줄 (엇갈린 5 + 4) */
+    T.rows.forEach((row, ri) => row.xs.forEach((x, i) => {
+      const totem = !!row.totem[i];
       boxes.push({
-        x, y, hx: 42, hy: 42, base: ((i % 3) - 1) * 0.2, ang: 0, amp: 0.42, spd: 0.82 + (i % 4) * 0.16,
-        phase: i * 1.7, dir, e: totem ? 0.9 : 0.78, mu: 0.3, kind: totem ? 'totem' : 'block', r: 60
+        x, y: row.y, hx: T.blk, hy: T.blk, base: row.tilt[i], ang: row.tilt[i], amp: T.sway, spd: 0.8 + ((i + ri) % 3) * 0.22,
+        phase: ri * 1.9 + i * 1.3, dir: (i % 2 ? -1 : 1), e: totem ? T.eTotem : T.eBlock, mu: T.blkMu,
+        kind: totem ? 'totem' : 'block', r: Math.hypot(T.blk, T.blk) + T.blk * 0.25
       });
+    }));
+
+    /* ⑥ 통통 튀는 빨간 버섯 범퍼 — 2줄 × 2개 엇갈린 배치 */
+    T.bumps.forEach(([x, y, r]) => {
+      mushrooms.push({ x, y, r, e: T.bumpE, kick: T.bumpKick, kind: 'bumper', popT: -9, popDir: 0 });
     });
 
-    /* 통통 튀는 빨간 버섯 범퍼 3개 */
-    [[140, 2352, 46], [430, 2368, 50], [720, 2352, 46]].forEach(([x, y, r]) => {
-      mushrooms.push({ x, y, r, e: 1.18, kick: 440, kind: 'bumper', popT: -9, popDir: 0 });
-    });
+    /* ⑦ 폭포 V 깔때기 절벽 경사 → 좁은 거품 폭포 수로 (잔디를 타고 미끄-얼 내려오게 마찰 크게) */
+    seg(0, Z_PIN, CH_L, CONV_Y, { r: 10, e: 0.04, mu: T.funnelMu, kind: 'cliff' });
+    seg(W, Z_PIN, CH_R, CONV_Y, { r: 10, e: 0.04, mu: T.funnelMu, kind: 'cliff' });
+    seg(CH_L, CONV_Y, CH_L, H, { r: 8, e: 0.08, mu: 0.3, kind: 'channel' });
+    seg(CH_R, CONV_Y, CH_R, H, { r: 8, e: 0.08, mu: 0.3, kind: 'channel' });
 
-    /* 폭포 깔때기 절벽 경사 → 좁은 폭포 수로 */
-    seg(0, Z_PIN, 300, 2876, { r: 10, e: 0.05, mu: 0.45, kind: 'cliff' });
-    seg(W, Z_PIN, 560, 2876, { r: 10, e: 0.05, mu: 0.45, kind: 'cliff' });
-    seg(300, 2876, 300, H, { r: 8, e: 0.08, mu: 0.3, kind: 'channel' });
-    seg(560, 2876, 560, H, { r: 8, e: 0.08, mu: 0.3, kind: 'channel' });
-
-    return { segs, boxes, mushrooms };
+    return { segs, boxes, mushrooms, spinners, tune: T };
   }
 
   /* ───────── 엔진 인스턴스 ───────── */
   function createEngine(pool, opts) {
     opts = opts || {};
     const rng = opts.rng || Math.random;
-    const course = buildCourse();
+    const T = Object.assign({}, TUNE, opts.tune || {});
+    const course = buildCourse(opts.tune);
     const n = pool.length;
 
     /* 출발 줄 — 1~14명 1줄 · 15~28명 2줄 · 29~40명 3줄, 자리는 무작위로 섞어 공정하게 */
     const rows = n <= 14 ? 1 : n <= 28 ? 2 : 3;
     const perRow = Math.ceil(n / Math.max(1, rows));
     const spacing = Math.min(64, 720 / Math.max(1, perRow - 1));
-    const rowY = rows === 1 ? [214] : rows === 2 ? [180, 252] : [148, 220, 292];
+    const rowY = rows === 1 ? [1010] : rows === 2 ? [975, 1052] : [950, 1020, 1090];
     const slotOf = new Array(n);
     const perm = [];
     for (let i = 0; i < n; i++) perm.push(i);
@@ -115,7 +200,7 @@
       const r = 22 + rng() * 2.2;
       return {
         i, idx: p.idx, num: p.num != null ? p.num : i + 1, name: p.name,
-        sprite: (i % 2 === 0) ? 'monkey' : 'raccoon',
+        sprite: 'raccoon',
         color: PALETTE[i % PALETTE.length],
         x: sx, y: sy, vx: (rng() * 2 - 1) * 38, vy: 0, r, m: r * r,
         ang: rng() * Math.PI * 2, av: 0,
@@ -127,7 +212,7 @@
     const E = {
       n, balls, course, time: 0, started: false, allDone: false,
       finishCount: 0, order: [], events: [], fallbacks: 0, totalNudges: 0, nudgeLog: [],
-      W, H, CX, Z_START, Z_CAVE, Z_PIN, WATER_Y, FINISH_Y
+      W, H, CX, Z_START, Z_CAVE, Z_PIN, WATER_Y, CONV_Y, FINISH_Y
     };
 
     /* ── 충돌 해석 공통 ── */
@@ -144,15 +229,24 @@
       /* 접선 마찰 — 초당 계수(mu)로 시간 비례 감속: 굴러 내려가되 미끄러짐은 줄임 */
       const tx = -ny, ty = nx;
       const vt = rvx * tx + rvy * ty;
-      const vt2 = vt * Math.exp(-(mu || 0) * CUR_DT);
+      /* 물속에서는 터널·절벽 마찰을 약하게 → 물이 부력으로 떠받쳐 천천히 흘러 내려간다 */
+      const muEff = (mu || 0) * (kind === 'cliff' && ball.y > WATER_Y ? 0.05 : 1);
+      const vt2 = vt * Math.exp(-muEff * CUR_DT);
       rvx += tx * (vt2 - vt); rvy += ty * (vt2 - vt);
       ball.vx = rvx + (surfVx || 0); ball.vy = rvy + (surfVy || 0);
       ball.av = ball.av * 0.7 + (vt2 / ball.r) * 0.3;
 
-      if (kind === 'bumper' && -vn > 30) {
-        /* 버섯 범퍼 — 최소 튕김 속도를 보장해 시원하게 ‘뽕!’ */
-        const outN = -(ball.vx * nx + ball.vy * ny);
-        if (outN < 450) { const add = 450 - outN; ball.vx += nx * add; ball.vy += ny * add; }
+      if ((kind === 'bumper' || kind === 'angry' || kind === 'bone') && -vn > 30) {
+        /* 범퍼·화난 원숭이·뼈다귀 — 바깥으로 튕겨 나가는 최소 속도를 보장해 시원하게 ‘톡/뽕!’ */
+        const outN = ball.vx * nx + ball.vy * ny;      // 바깥 법선 방향 속도(양수 = 멀어지는 중)
+        const kick = kind === 'bone' ? (T.boneKick || 430) : (kind === 'angry' ? (T.angryKick || 470) : (T.bumpKick || 620));
+        if (outN < kick) { const add = kick - outN; ball.vx += nx * add; ball.vy += ny * add; }
+      }
+      if (kind === 'banana' && -vn > 20) {
+        /* 바나나 껍질 — 미끄-얼 옆으로 톡! 밀려난다 */
+        const dir = Math.abs(nx) > 0.25 ? Math.sign(nx) : (rng() < 0.5 ? -1 : 1);
+        ball.vx += dir * 240 + (rng() * 2 - 1) * 90;
+        ball.vy = Math.min(ball.vy, 260);
       }
       if (-vn > 140 && ball.hitCd <= 0) {
         ball.hitCd = 0.07;
@@ -217,6 +311,30 @@
       }
     }
 
+    function collideSpinners(ball) {
+      const sp = course.spinners, R = ball.r, t = E.time;
+      for (let i = 0; i < sp.length; i++) {
+        const s = sp[i];
+        const ang = s.a0 + s.w * t;
+        s.ang = ang;
+        const ux = Math.cos(ang), uy = Math.sin(ang);
+        const dx = ball.x - s.x, dy = ball.y - s.y;
+        /* 팔(캡슐) 위 가장 가까운 점 */
+        let u = dx * ux + dy * uy;
+        if (u > s.len) u = s.len; else if (u < -s.len) u = -s.len;
+        const cx = s.x + ux * u, cy = s.y + uy * u;
+        let nx = ball.x - cx, ny = ball.y - cy;
+        let d = Math.hypot(nx, ny);
+        const rad = R + s.r;
+        if (d >= rad) continue;
+        if (d < 1e-6) { nx = -uy; ny = ux; d = 1; }
+        nx /= d; ny /= d;
+        /* 회전하는 표면 속도 = ω × r  (r = 접촉점 − 중심) */
+        const svx = -s.w * (cy - s.y), svy = s.w * (cx - s.x);
+        resolve(ball, nx, ny, rad - d, s.e, 0.1, 'bone', cx, cy, svx, svy);
+      }
+    }
+
     function collideMushrooms(ball) {
       const ms = course.mushrooms, R = ball.r;
       for (let i = 0; i < ms.length; i++) {
@@ -227,7 +345,7 @@
         if (d2 >= rad * rad) continue;
         const d = Math.sqrt(d2) || 1;
         const nx = dx / d, ny = dy / d;
-        resolve(ball, nx, ny, rad - d, m.e, 0.05, 'bumper', m.x + nx * m.r, m.y + ny * m.r, 0, 0);
+        resolve(ball, nx, ny, rad - d, m.e, 0.05, m.kind, m.x + nx * m.r, m.y + ny * m.r, 0, 0);
         m.popT = E.time; m.popDir = Math.atan2(ny, nx);
       }
     }
@@ -265,20 +383,25 @@
         const b = boxes[i];
         if (b.amp) b.ang = b.base + b.amp * Math.sin(b.spd * t + b.phase) * b.dir;
       }
-      /* 오래 걸리는 학생에게는 살짝 더 무거운 중력 — 절반 이상 결승하면 뒤처진 학생도 쏙쏙 내려와 30초 안에 전원 결승 */
-      let extraG = t > 15 ? Math.min(2.2, (t - 15) * 0.10) : 0;
+      /* 오래 걸리는 학생에게는 살짝 더 무거운 중력 — 절반 이상 결승하면 뒤처진 학생도 쏙쏙 내려와 35초 안에 전원 결승 */
+      let extraG = t > 17 ? Math.min(2.2, (t - 17) * 0.10) : 0;
       if (E.n > 3 && E.finishCount >= Math.ceil(E.n * 0.5)) extraG = Math.max(extraG, 0.65);
       if (E.n > 3 && E.finishCount >= E.n - 2 && E.finishCount < E.n) extraG = Math.max(extraG, 1.1);
       const bs = E.balls;
       for (let i = 0; i < bs.length; i++) {
         const ball = bs[i]; if (ball.done) continue;
-        ball.vy += GRAV * (1 + extraG) * dt;
-        if (ball.y > WATER_Y) {
-          if (!ball.inWater) { ball.inWater = true; if (!ball.splashed) { ball.splashed = true; E.events.push({ type: 'splash', x: ball.x, y: WATER_Y, ball }); } }
+        const wet = ball.y > WATER_Y;
+        /* 물속에서는 부력으로 중력이 거의 사라지고, 입수 충격도 물이 흡수해 영상처럼 보글보글 천천히 가라앉는다 */
+        ball.vy += GRAV * (1 + extraG) * dt * (wet ? T.waterG : 1);
+        if (wet) {
+          if (!ball.inWater) { ball.inWater = true; ball.vy = Math.min(ball.vy, T.waterCap); if (!ball.splashed) { ball.splashed = true; E.events.push({ type: 'splash', x: ball.x, y: WATER_Y, ball }); } }
           ball.vy *= Math.exp(-1.95 * dt);
           ball.vx *= Math.exp(-1.1 * dt);
+          /* 물살이 수로 가운데로 부드럽게 모아 준다 */
           ball.vx += (CX - ball.x) * 2.0 * dt;
         }
+        /* 흙 동굴 터널 안 — 갓 파낸 흙벽에 몸이 스치며 천천히 미끄러져 내려온다(영상 속도감) */
+        if (!wet && ball.y > Z_START && ball.y < Z_CAVE) ball.vy *= Math.exp(-(T.caveDrag || 0) * dt);
         const sp2 = ball.vx * ball.vx + ball.vy * ball.vy;
         if (sp2 > VMAX * VMAX) { const k = VMAX / Math.sqrt(sp2); ball.vx *= k; ball.vy *= k; }
         ball.x += ball.vx * dt; ball.y += ball.vy * dt;
@@ -288,6 +411,7 @@
         collideSegs(ball);
         collideBoxes(ball);
         collideMushrooms(ball);
+        collideSpinners(ball);
       }
       collideBalls();
 
@@ -304,13 +428,14 @@
           if (ball.stall >= 1.2 && ball.y < WATER_Y - 60) {
             ball.stall = 0; ball.progT = 0; ball.nudges++; E.totalNudges++;
             E.nudgeLog.push({ x: Math.round(ball.x), y: Math.round(ball.y) });
-            ball.vy = Math.max(ball.vy, 40) + 340 + ball.nudges * 70;
-            ball.vx += (rng() * 2 - 1) * 250;
-            if (ball.nudges >= 2 || t > 18) ball.vx += (CX - ball.x) * 0.9;
+            /* 끼임 탈출 — 터널 모서리·블록 사이에 낀 너구리를 위로 톡! 튕겨 옆으로 굴려 보낸다 */
+            ball.vy = -(T.nudgePop + ball.nudges * 55) + (rng() * 2 - 1) * 50;
+            ball.vx += (rng() * 2 - 1) * T.nudgeVx + (CX - ball.x) * T.nudgePull * (ball.nudges >= 1 ? 1 : 0.4);
+            if (ball.nudges >= 2 || t > 20) ball.vx += (CX - ball.x) * 0.6;
           }
-          if (t > 22 && ball.y < Z_PIN) { ball.vx += (CX - ball.x) * 1.4 * dt; ball.vy += 520 * dt; }
-          if (t > 27) {
-            /* 최후 안전장치 — 그래도 남았다면 폭포 수로로 내려보내 30초 안에 반드시 결승 */
+          if (t > 24 && ball.y < Z_PIN) { ball.vx += (CX - ball.x) * 1.4 * dt; ball.vy += 520 * dt; }
+          if (t > 31) {
+            /* 최후 안전장치 — 그래도 남았다면 폭포 수로로 내려보내 35초 안에 반드시 결승 */
             E.fallbacks++;
             ball.x = 360 + rng() * 140; ball.y = WATER_Y + 24 + rng() * 60;
             ball.vx = 0; ball.vy = 320; ball.bestY = ball.y; ball.progY = ball.y; ball.progT = 0; ball.stall = 0; ball.inWater = true; ball.splashed = true;
@@ -347,7 +472,7 @@
     };
     /* 테스트용 — 헤드리스로 끝까지 굴리고 요약 반환 */
     E.runHeadless = function (maxT) {
-      maxT = maxT || 34;
+      maxT = maxT || 36;
       E.start();
       let guard = 0;
       while (!E.allDone && E.time < maxT && guard++ < 100000) E.stepFrame(1 / 60);
@@ -366,7 +491,7 @@
   }
 
   CT.dropEngine = {
-    W, H, CX, R: R0, Z_START, Z_CAVE, Z_PIN, WATER_Y, FINISH_Y, VIEW_H, SUB, GRAV, PALETTE,
+    W, H, CX, R: R0, Z_START, Z_CAVE, Z_PIN, WATER_Y, CONV_Y, CH_L, CH_R, FINISH_Y, VIEW_H, SUB, GRAV, PALETTE, TUNE, CAVE,
     buildCourse, createEngine, seeded
   };
 })();

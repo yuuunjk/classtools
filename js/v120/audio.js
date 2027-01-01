@@ -199,7 +199,7 @@
       tick();
     }
     return {
-      start(tempo) { st.wanted = true; if (tempo) st.tempo = tempo; begin(); },
+      start(tempo) { try { RACE_BGM.stop(); } catch (e) {} st.wanted = true; if (tempo) st.tempo = tempo; begin(); },
       stop() {
         st.wanted = false;
         if (st.timer) { clearInterval(st.timer); st.timer = 0; }
@@ -216,14 +216,189 @@
     };
   })();
 
+
+  /* ═════════ 🏃🏁 달리기·레이싱 전용 BGM — 테마별 Web Audio 직접 합성(외부 음원 0) ═════════
+     · animal : 밝고 통통 튀는 운동회 질주 — 마칭 스네어·킥·실로폰/브라스 멜로디 (136 BPM)
+     · car    : 손에 땀 쥐는 아케이드 F1 서킷 — 드라이빙 8분음표 신스 베이스·킥·하이햇·긴장 리드 아르페지오 (148 BPM)
+     막판 25% 결승 구간에서 setEnergy(true) → 템포·에너지가 살짝 업된다. 소리 OFF·초기화·탭 이동·빵빠레 직전 즉시 정지. */
+  const RACE_BGM = (function () {
+    const VOL = 0.17;
+    const st = { wanted: false, theme: 'animal', timer: 0, nextT: 0, step: 0, energy: 1, master: null };
+    const BP = { animal: 136, car: 148 };
+    function master() {
+      const c = ac(); if (!c) return null;
+      if (!st.master || st.master.context !== c) { st.master = c.createGain(); st.master.gain.value = VOL; st.master.connect(c.destination); }
+      return st.master;
+    }
+    function kick(t, v) {
+      const c = ctx, m = master(); if (!c || !m) return;
+      try {
+        const o = c.createOscillator(), g = c.createGain();
+        o.type = 'sine'; o.frequency.setValueAtTime(150, t); o.frequency.exponentialRampToValueAtTime(46, t + 0.11);
+        g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(0.9 * v, t + 0.005); g.gain.exponentialRampToValueAtTime(0.0001, t + 0.16);
+        o.connect(g); g.connect(m); o.start(t); o.stop(t + 0.18);
+      } catch (e) {}
+    }
+    function snare(t, v) {
+      const c = ctx, m = master(); if (!c || !m) return;
+      try {
+        const len = Math.floor(c.sampleRate * 0.11), buf = c.createBuffer(1, len, c.sampleRate), d = buf.getChannelData(0);
+        for (let i = 0; i < len; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / len, 2.2);
+        const src = c.createBufferSource(); src.buffer = buf;
+        const flt = c.createBiquadFilter(); flt.type = 'bandpass'; flt.frequency.value = 1900; flt.Q.value = 0.8;
+        const g = c.createGain(); g.gain.value = 0.34 * v;
+        src.connect(flt); flt.connect(g); g.connect(m); src.start(t);
+        const o = c.createOscillator(), og = c.createGain();
+        o.type = 'triangle'; o.frequency.setValueAtTime(220, t); o.frequency.exponentialRampToValueAtTime(140, t + 0.06);
+        og.gain.setValueAtTime(0.0001, t); og.gain.exponentialRampToValueAtTime(0.22 * v, t + 0.004); og.gain.exponentialRampToValueAtTime(0.0001, t + 0.09);
+        o.connect(og); og.connect(m); o.start(t); o.stop(t + 0.1);
+      } catch (e) {}
+    }
+    function hat(t, v) {
+      const c = ctx, m = master(); if (!c || !m) return;
+      try {
+        const len = Math.floor(c.sampleRate * 0.035), buf = c.createBuffer(1, len, c.sampleRate), d = buf.getChannelData(0);
+        for (let i = 0; i < len; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / len, 2.6);
+        const src = c.createBufferSource(); src.buffer = buf;
+        const flt = c.createBiquadFilter(); flt.type = 'highpass'; flt.frequency.value = 7200;
+        const g = c.createGain(); g.gain.value = 0.13 * v;
+        src.connect(flt); flt.connect(g); g.connect(m); src.start(t);
+      } catch (e) {}
+    }
+    function xyl(t, f, v) {  /* 실로폰/마림바 — 통통 튀는 짧은 음 */
+      const c = ctx, m = master(); if (!c || !m) return;
+      try {
+        const o = c.createOscillator(), g = c.createGain();
+        o.type = 'triangle'; o.frequency.setValueAtTime(f, t);
+        g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(0.42 * v, t + 0.006); g.gain.exponentialRampToValueAtTime(0.0001, t + 0.22);
+        o.connect(g); g.connect(m); o.start(t); o.stop(t + 0.25);
+      } catch (e) {}
+    }
+    function brass(t, f, dur, v) {  /* 브라스풍 — 필터 여는 톱니 */
+      const c = ctx, m = master(); if (!c || !m) return;
+      try {
+        const o = c.createOscillator(), o2 = c.createOscillator(), flt = c.createBiquadFilter(), g = c.createGain();
+        o.type = 'sawtooth'; o2.type = 'square'; o.frequency.setValueAtTime(f, t); o2.frequency.setValueAtTime(f * 1.004, t);
+        flt.type = 'lowpass'; flt.Q.value = 1.0; flt.frequency.setValueAtTime(900, t); flt.frequency.linearRampToValueAtTime(3000, t + 0.045); flt.frequency.linearRampToValueAtTime(1500, t + dur);
+        g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(0.24 * v, t + 0.02); g.gain.setValueAtTime(0.24 * v, t + Math.max(0.03, dur - 0.04)); g.gain.exponentialRampToValueAtTime(0.0001, t + dur + 0.05);
+        o.connect(flt); o2.connect(flt); flt.connect(g); g.connect(m); o.start(t); o2.start(t); o.stop(t + dur + 0.09); o2.stop(t + dur + 0.09);
+      } catch (e) {}
+    }
+    function synthBass(t, f, v, dur) {  /* 신스 베이스 — 질주하는 8분음표 */
+      const c = ctx, m = master(); if (!c || !m) return;
+      try {
+        const o = c.createOscillator(), flt = c.createBiquadFilter(), g = c.createGain();
+        o.type = 'sawtooth'; o.frequency.setValueAtTime(f, t);
+        flt.type = 'lowpass'; flt.Q.value = 3.2; flt.frequency.setValueAtTime(1100, t); flt.frequency.exponentialRampToValueAtTime(220, t + dur);
+        g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(0.5 * v, t + 0.006); g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+        o.connect(flt); flt.connect(g); g.connect(m); o.start(t); o.stop(t + dur + 0.03);
+      } catch (e) {}
+    }
+    function lead(t, f, dur, v) {  /* 아케이드 리드 아르페지오 */
+      const c = ctx, m = master(); if (!c || !m) return;
+      try {
+        const o = c.createOscillator(), o2 = c.createOscillator(), g = c.createGain();
+        o.type = 'square'; o2.type = 'sawtooth'; o.frequency.setValueAtTime(f, t); o2.frequency.setValueAtTime(f * 1.006, t);
+        g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(0.13 * v, t + 0.008); g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+        o.connect(g); o2.connect(g); g.connect(m); o.start(t); o.stop(t + dur + 0.03); o2.start(t); o2.stop(t + dur + 0.03);
+      } catch (e) {}
+    }
+    /* ── 테마별 패턴 (32개 8분음표 = 4마디) ── */
+    /* 동물 달리기: 다장조 통통 튀는 행진 — 실로폰 멜로디 + 브라스 반주 + 마칭 스네어 */
+    const AMEL = [[0,523.25,.9],[1,659.25,.8],[2,783.99,.95],[3,659.25,.75],[4,880,.9],[6,783.99,.8],[7,659.25,.8],
+      [8,587.33,.9],[9,659.25,.8],[10,783.99,.9],[11,880,.85],[12,1046.5,1],[14,880,.8],
+      [16,783.99,.9],[17,880,.8],[18,1046.5,1],[19,880,.8],[20,783.99,.9],[21,659.25,.8],[22,587.33,.85],[23,523.25,.8],
+      [24,659.25,.9],[25,783.99,.85],[26,880,.9],[27,1046.5,.95],[28,880,.9],[29,1046.5,.95],[30,1174.66,1],[31,1046.5,.85]];
+    const ABRASS = [[0,261.63,.16,.55],[4,329.63,.14,.5],[8,293.66,.16,.55],[12,392.0,.16,.5],[16,261.63,.16,.55],[20,329.63,.14,.5],[24,293.66,.16,.55],[28,392.0,.16,.55]];
+    const ABASS = [[0,130.81],[2,130.81],[4,164.81],[6,130.81],[8,146.83],[10,146.83],[12,164.81],[14,146.83],
+      [16,130.81],[18,130.81],[20,164.81],[22,130.81],[24,146.83],[26,146.83],[28,196.0],[30,164.81]];
+    /* 레이싱: 라단조 질주 — 8분음표 신스 베이스 펄스 + 긴장 리드 아르페지오 + 4박 킥·하이햇 */
+    const RBASS = [[0,110],[1,110],[2,110],[3,164.81],[4,110],[5,110],[6,130.81],[7,110],
+      [8,98],[9,98],[10,98],[11,146.83],[12,98],[13,98],[14,123.47],[15,98],
+      [16,87.31],[17,87.31],[18,87.31],[19,130.81],[20,87.31],[21,87.31],[22,103.83],[23,87.31],
+      [24,82.41],[25,82.41],[26,82.41],[27,123.47],[28,82.41],[29,82.41],[30,103.83],[31,123.47]];
+    const RLEAD = [[0,440,.14],[1,523.25,.12],[2,659.25,.13],[3,880,.14],[4,659.25,.1],[5,523.25,.1],[6,440,.12],[7,523.25,.11],
+      [8,392,.14],[9,493.88,.12],[10,587.33,.13],[11,783.99,.14],[12,587.33,.1],[13,493.88,.1],[14,392,.12],[15,493.88,.11],
+      [16,349.23,.14],[17,440,.12],[18,523.25,.13],[19,698.46,.14],[20,523.25,.1],[21,440,.1],[22,349.23,.12],[23,440,.11],
+      [24,329.63,.14],[25,415.3,.12],[26,493.88,.13],[27,659.25,.14],[28,739.99,.14],[29,880,.14],[30,987.77,.15],[31,1318.5,.16]];
+
+    function scheduleStep(i, t) {
+      const s = ((i % 32) + 32) % 32, inBar = s % 8;
+      const en = st.energy;
+      if (st.theme === 'car') {
+        for (let k = 0; k < RBASS.length; k++) if (RBASS[k][0] === s) synthBass(t, RBASS[k][1], 0.95, 0.2 / en);
+        for (let k = 0; k < RLEAD.length; k++) if (RLEAD[k][0] === s) lead(t, RLEAD[k][1], RLEAD[k][2] / en, 0.95 + (en > 1 ? 0.18 : 0));
+        if (s % 2 === 0) kick(t, 0.95);                       /* 4박 킥 */
+        if (inBar === 2 || inBar === 6) snare(t, 0.85);
+        hat(t, s % 2 ? 0.95 : 0.45);                           /* 하이햇 펄스 */
+        if (en > 1 && inBar % 2 === 1) hat(t, 0.7);
+      } else {
+        for (let k = 0; k < AMEL.length; k++) if (AMEL[k][0] === s) xyl(t, AMEL[k][1], AMEL[k][2]);
+        for (let k = 0; k < ABRASS.length; k++) if (ABRASS[k][0] === s) brass(t, ABRASS[k][1], ABRASS[k][2] / en, ABRASS[k][3]);
+        for (let k = 0; k < ABASS.length; k++) if (ABASS[k][0] === s) synthBass(t, ABASS[k][1], 0.62, 0.22 / en);
+        if (inBar === 0 || inBar === 4) kick(t, 0.9);
+        if (inBar === 2 || inBar === 6) snare(t, 0.9);         /* 마칭 스네어 */
+        if (inBar === 7) snare(t, 0.45);
+        if (s % 2 === 1) hat(t, 0.7);
+        if (en > 1 && inBar === 6) snare(t, 0.5);
+      }
+    }
+    function tick() {
+      const c = ctx; if (!c || !st.wanted || !enabled) return;
+      const stepDur = 60 / (BP[st.theme] || 136) / 2 / st.energy;
+      let guard = 0;
+      while (st.nextT < c.currentTime + 0.14 && guard++ < 24) {
+        if (st.nextT < c.currentTime - 0.05) st.nextT = c.currentTime + 0.02;
+        scheduleStep(st.step, st.nextT);
+        st.step++; st.nextT += stepDur;
+      }
+    }
+    function begin() {
+      const c = ac(); if (!c || !enabled || !st.wanted) return;
+      master(); if (st.master) { try { st.master.gain.cancelScheduledValues(c.currentTime); st.master.gain.setValueAtTime(VOL, c.currentTime); } catch (e) {} }
+      if (st.timer) return;
+      st.step = 0; st.nextT = c.currentTime + 0.08;
+      st.timer = setInterval(tick, 28);
+      tick();
+    }
+    return {
+      start(theme) {
+        st.theme = theme === 'car' ? 'car' : 'animal';
+        st.wanted = true; st.energy = 1;
+        BGM.stop();
+        begin();
+      },
+      stop() {
+        st.wanted = false;
+        if (st.timer) { clearInterval(st.timer); st.timer = 0; }
+        const c = ctx; if (c && st.master) { try { st.master.gain.cancelScheduledValues(c.currentTime); st.master.gain.setValueAtTime(0.0001, c.currentTime + 0.04); } catch (e) {} }
+      },
+      /* 막판 25% 결승 구간 — 템포·에너지 살짝 업 */
+      setEnergy(high) { st.energy = high ? 1.12 : 1; },
+      mute() {
+        if (st.timer) { clearInterval(st.timer); st.timer = 0; }
+        const c = ctx; if (c && st.master) { try { st.master.gain.cancelScheduledValues(c.currentTime); st.master.gain.setValueAtTime(0.0001, c.currentTime); } catch (e) {} }
+      },
+      unmute() { if (st.wanted) begin(); },
+      get playing() { return !!st.timer; },
+      get wanted() { return st.wanted; },
+      get theme() { return st.theme; },
+      get energy() { return st.energy; }
+    };
+  })();
+
   const A = {
     get enabled() { return enabled; },
     setEnabled(v) {
       enabled = !!v; CT.store.set('ct_sound_v1', enabled);
-      if (enabled) { BGM.unmute(); A.pop(); } else { BGM.mute(); }
+      if (enabled) { BGM.unmute(); RACE_BGM.unmute(); A.pop(); } else { BGM.mute(); RACE_BGM.mute(); }
       listeners.forEach((fn) => { try { fn(enabled); } catch (e) {} });
     },
     bgm: BGM,
+    raceBgm: RACE_BGM,
+    startAnimalBgm() { RACE_BGM.start('animal'); },
+    startCarBgm() { RACE_BGM.start('car'); },
+    stopRaceBgm() { RACE_BGM.stop(); },
     /* 정글 드롭 — 범퍼 ‘뽕!’ · 블록 ‘톡!’ · 물 ‘풍덩’ · 결승 도착음 */
     bumper() {
       tone({ f: 560, f2: 150, t: 0.16, type: 'sine', v: 0.2 });
