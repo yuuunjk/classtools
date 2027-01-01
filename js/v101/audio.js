@@ -64,11 +64,45 @@
       tone({ f: 880, f2: 1320, t: 0.28, type: 'square', v: 0.15 });
     },
     fanfare() {
-      const seq = [[523.25, 0.00], [659.25, 0.11], [783.99, 0.22], [1046.5, 0.33], [1318.5, 0.48]];
-      seq.forEach(([f, d]) => tone({ f, t: d > 0.4 ? 0.42 : 0.18, type: 'triangle', v: 0.17, delay: d }));
-      tone({ f: 523.25, t: 0.6, type: 'sine', v: 0.08, delay: 0.5 });
-      tone({ f: 783.99, t: 0.6, type: 'sine', v: 0.07, delay: 0.5 });
-      noise({ t: 0.35, v: 0.16, freq: 5000, q: 0.6, type: 'highpass', delay: 0.5 }); // 색종이 팡
+      // 🎺 신나는 빵빠레 — 브라스(트럼펫) 팡파레: 빠밤-빠밤-빠아암! + 팀파니·심벌
+      if (!enabled) return; const c = ac(); if (!c) return;
+      const now = c.currentTime;
+      const master = c.createGain(); master.gain.value = 0.85; master.connect(c.destination);
+      const brass = (f, start, dur, vol, type) => {
+        try {
+          const t0 = now + start;
+          const o1 = c.createOscillator(), o2 = c.createOscillator(), g = c.createGain(), g2 = c.createGain(), flt = c.createBiquadFilter();
+          o1.type = type || 'sawtooth'; o2.type = 'square';
+          o1.frequency.setValueAtTime(f, t0); o2.frequency.setValueAtTime(f * 1.005, t0);
+          flt.type = 'lowpass'; flt.Q.value = 1.1;
+          flt.frequency.setValueAtTime(1100, t0);
+          flt.frequency.linearRampToValueAtTime(3400, t0 + Math.min(0.07, dur * 0.4));
+          flt.frequency.linearRampToValueAtTime(1900, t0 + dur);
+          g.gain.setValueAtTime(0.0001, t0);
+          g.gain.exponentialRampToValueAtTime(vol, t0 + 0.022);
+          g.gain.setValueAtTime(vol, t0 + Math.max(0.03, dur - 0.07));
+          g.gain.exponentialRampToValueAtTime(0.0001, t0 + dur + 0.07);
+          g2.gain.value = 0.34;
+          o1.connect(g2); o2.connect(g2); g2.connect(flt); flt.connect(g); g.connect(master);
+          o1.start(t0); o2.start(t0); o1.stop(t0 + dur + 0.12); o2.stop(t0 + dur + 0.12);
+        } catch (e) {}
+      };
+      // 1) 트럼펫 팡파레: 도-미-솔-도' / 솔-도'-미' 빠밤 빠밤
+      const seq = [
+        [523.25, 0.00, 0.13, 0.20], [659.25, 0.13, 0.13, 0.20], [783.99, 0.26, 0.14, 0.21], [1046.5, 0.40, 0.30, 0.25],
+        [783.99, 0.76, 0.11, 0.20], [1046.5, 0.87, 0.11, 0.21], [1318.5, 0.98, 0.18, 0.25]
+      ];
+      seq.forEach(([f, s, d, v]) => brass(f, s, d, v, 'sawtooth'));
+      // 2) 마지막 풀 화음(도-미-솔-도) 길게 + 파-라-도~
+      [523.25, 659.25, 783.99, 1046.5].forEach((f, i) => brass(f, 1.22, 0.86, i === 3 ? 0.22 : 0.15, i % 2 ? 'sawtooth' : 'triangle'));
+      [698.46, 880, 1174.66].forEach((f) => brass(f, 1.22, 0.86, 0.10, 'triangle'));
+      // 3) 팀파니 쿵 + 색종이 팡 심벌
+      tone({ f: 130.81, t: 0.26, type: 'triangle', v: 0.24, delay: 0 });
+      tone({ f: 130.81, t: 0.3, type: 'triangle', v: 0.24, delay: 0.4 });
+      tone({ f: 196, t: 0.32, type: 'triangle', v: 0.18, delay: 0.98 });
+      tone({ f: 130.81, t: 0.5, type: 'triangle', v: 0.26, delay: 1.22 });
+      noise({ t: 0.32, v: 0.18, freq: 5000, q: 0.6, type: 'highpass', delay: 1.22 });
+      noise({ t: 0.16, v: 0.14, freq: 3200, q: 0.5, type: 'highpass', delay: 1.5 });
     },
     wheelResolve() {
       tone({ f: 740, f2: 1110, t: 0.14, type: 'triangle', v: 0.16 });

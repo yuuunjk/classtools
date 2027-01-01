@@ -25,9 +25,7 @@
     if (app.tab === 'pick' && CT.picker) CT.picker.onShow();
     if (app.tab === 'board' && CT.board) CT.board.onShow();
   };
-  app.setClass = function (name) {
-    const p = $('#classPill'); if (p) p.textContent = name;
-  };
+  app.setClass = function () { /* 앱 안에는 학급 이름·제목을 보여 주지 않는다 */ };
 
   function tickDate() {
     $('#datePillTxt').textContent = CT.fmtHeaderDate(new Date());
@@ -41,11 +39,9 @@
     CT.picker.init();
     CT.clean.init();
 
-    // 헤더
-    app.setClass(CT.getClass());
+    // 헤더(날짜 칩만 조용히)
     tickDate();
     setInterval(tickDate, 60000);
-    $('#classPill').addEventListener('click', () => CT.settings.open(true));
     $('#datePill').addEventListener('click', () => {
       if (CT.notice) CT.notice.setDate(CT.todayKey());
       show('notice');

@@ -19,6 +19,17 @@
 
   let st = null;
   let els = {};
+  let low = !!CT.store.get('ct_ck_low_v1', false);
+
+  /* 🧒 저학년 낮게 보기 — 카드를 3칸×8줄로 눌러 담아 화면 아래쪽에 모은다 */
+  function applyLow() {
+    if (!els.grid) return;
+    els.grid.classList.toggle('low', low);
+    if (els.low) {
+      els.low.classList.toggle('on', low);
+      els.low.innerHTML = `🧒 저학년 낮게 보기 <b>${low ? 'ON' : 'OFF'}</b>`;
+    }
+  }
 
   function load() {
     const saved = CT.store.get('ct_check_v1', null) || {};
@@ -176,9 +187,15 @@
 
   function init() {
     els = {
-      grid: $('#ckGrid'), meta: $('#ckMeta'), allNum: $('#ckAllNum'), allDen: $('#ckAllDen'), allBar: $('#ckAllBar'), resetAll: $('#ckResetAll')
+      grid: $('#ckGrid'), meta: $('#ckMeta'), allNum: $('#ckAllNum'), allDen: $('#ckAllDen'), allBar: $('#ckAllBar'), resetAll: $('#ckResetAll'), low: $('#ckLow')
     };
     load(); build(); bindGrid();
+    applyLow();
+    if (els.low) els.low.addEventListener('click', () => {
+      low = !low; CT.store.set('ct_ck_low_v1', low); applyLow(); CT.audio.tick();
+      CT.toast(low ? '🧒 저학년도 손이 닿는 낮은 곳에 모았어요' : '체크리스트를 원래 크기로 돌렸어요');
+      onShow();
+    });
     els.resetAll.addEventListener('click', () => {
       st.done = [0, 1, 2, 3].map(() => CT.getStudents().map(() => false));
       save(); build(); CT.audio.pop();
@@ -194,7 +211,7 @@
   function refresh() {
     if (els.grid) { els.grid.classList.toggle('num-only', CT.getNumOnly()); updateCounts(); }
   }
-  function onShow() { initOvals(); updateCounts(); }
+  function onShow() { applyLow(); initOvals(); updateCounts(); }
 
   CT.checklist = { init, onShow, onRosterChange, refresh };
 })();

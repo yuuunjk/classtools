@@ -56,7 +56,7 @@
     const def = { count: 6, list: [] };
     const g = CT.store.get('ct_groups_v1', null) || def;
     const count = CT.clamp(Number(g.count) || 6, 2, 8);
-    const defaults = ['turtle', 'rabbit', 'fox', 'dog', 'cat', 'penguin', 'cheetah', 'dino'];
+    const defaults = ['turtle', 'rabbit', 'fox', 'dog', 'cat', 'penguin', 'sports', 'mini'];
     const list = [];
     for (let i = 0; i < 8; i++) {
       const old = (g.list || [])[i];

@@ -1,8 +1,9 @@
-/* ═══ ① 타이머 — 디지털 · 뽀모도로 · 스톱워치 ═══ */
+/* ═══ ① 타이머 — 디지털 · 🥧 파이 타이머 · 스톱워치 · 시계 ═══ */
 (function () {
   const CT = window.CT;
   const $ = CT.$;
   const C = 2 * Math.PI * 170;
+  const PIE_R = 132; // 파이 반지름(viewBox 400 기준)
   let els = {};
   let tickTimer = null;
 
@@ -15,12 +16,19 @@
     sw: { elapsed: 0, running: false, startAt: 0, laps: [] }
   };
 
-  /* 오늘 뽀모도로 세션 수 */
+  /* 오늘 뽀모도로 세션 수 + 파이 타이머 저장값 */
   (function loadPomoSessions() {
     const saved = CT.store.get('ct_pomo_v1', null);
     if (saved && saved.date === CT.todayKey()) S.pomo.sessions = saved.n || 0;
+    const pie = CT.store.get('ct_pie_v1', null);
+    if (pie) {
+      if (pie.focus) S.pomo.focusMin = CT.clamp(Number(pie.focus) || 25, 1, 60);
+      if (pie.break) S.pomo.breakMin = CT.clamp(Number(pie.break) || 5, 1, 30);
+      S.pomo.remaining = S.pomo.focusMin * 60 * 1000;
+    }
   })();
   function savePomoSessions() { CT.store.set('ct_pomo_v1', { date: CT.todayKey(), n: S.pomo.sessions }); }
+  function savePieCfg() { CT.store.set('ct_pie_v1', { focus: S.pomo.focusMin, break: S.pomo.breakMin }); }
 
   function fmt(ms) {
     const s = Math.max(0, Math.ceil(ms / 1000));
@@ -110,24 +118,75 @@
   }
   function ensureClockLoop() { if (!clockRAF) clockRAF = requestAnimationFrame(clockLoop); }
 
+  /* ── 🥧 파이 타이머 원판 ── */
+  let pieRAF = 0;
+  function buildPie() {
+    if (!els.pieTicks || els.pieTicks.childNodes.length) return;
+    let ticks = '', nums = '';
+    for (let i = 0; i < 60; i++) {
+      const major = i % 5 === 0;
+      const a = i * 6 * Math.PI / 180;
+      const r1 = 143, r2 = major ? 161 : 154;
+      ticks += `<line x1="${(200 + Math.sin(a) * r1).toFixed(1)}" y1="${(200 - Math.cos(a) * r1).toFixed(1)}" x2="${(200 + Math.sin(a) * r2).toFixed(1)}" y2="${(200 - Math.cos(a) * r2).toFixed(1)}" stroke="${major ? '#6B5338' : '#C9B494'}" stroke-width="${major ? 3.4 : 1.6}" stroke-linecap="round"/>`;
+    }
+    for (let m = 5; m <= 60; m += 5) {
+      const a = m * 6 * Math.PI / 180;
+      const r = 171;
+      nums += `<text x="${(200 + Math.sin(a) * r).toFixed(1)}" y="${(200 - Math.cos(a) * r + 1).toFixed(1)}" font-size="${m % 10 === 0 ? 17 : 14.5}" font-weight="700">${m}</text>`;
+    }
+    els.pieTicks.innerHTML = ticks; els.pieNums.innerHTML = nums;
+  }
+  function drawPie(remMs, phase) {
+    if (!els.pieSlice) return;
+    const frac = CT.clamp(remMs / 3600000, 0, 1); // 60분 원판 — 남은 시간만큼만 색이 칠해지고 시계 반대방향으로 줄어든다
+    const r = PIE_R;
+    let d = '';
+    if (frac >= 0.9995) d = `M200 ${200 - r} A ${r} ${r} 0 1 1 200 ${200 + r} A ${r} ${r} 0 1 1 200 ${200 - r} Z`;
+    else if (frac > 0.0008) {
+      const a = frac * 2 * Math.PI;
+      const x = (200 + r * Math.sin(a)).toFixed(2), y = (200 - r * Math.cos(a)).toFixed(2);
+      d = `M200 200 L 200 ${200 - r} A ${r} ${r} 0 ${frac > 0.5 ? 1 : 0} 1 ${x} ${y} Z`;
+    }
+    els.pieSlice.setAttribute('d', d);
+    const a2 = frac * 2 * Math.PI;
+    const kx = (200 + r * Math.sin(a2)).toFixed(2), ky = (200 - r * Math.cos(a2)).toFixed(2);
+    els.pieKnob.setAttribute('cx', kx); els.pieKnob.setAttribute('cy', ky);
+    els.pieNeedle.setAttribute('x2', kx); els.pieNeedle.setAttribute('y2', ky);
+    const vis = frac > 0.002 ? '1' : '0';
+    els.pieKnob.style.opacity = vis; els.pieNeedle.style.opacity = frac > 0.002 ? '.92' : '0';
+    els.pieSlice.setAttribute('fill', phase === 'break' ? 'url(#pieBreakGrad)' : 'url(#pieFocusGrad)');
+    els.pieKnob.setAttribute('stroke', phase === 'break' ? '#2F9B76' : '#E05545');
+  }
+  function pieLoop() {
+    if (S.mode !== 'pomo' || !S.pomo.running) { pieRAF = 0; return; }
+    render();
+    pieRAF = requestAnimationFrame(pieLoop);
+  }
+  function ensurePieLoop() { if (!pieRAF && S.mode === 'pomo' && S.pomo.running) pieRAF = requestAnimationFrame(pieLoop); }
+
   function render() {
     if (!els.time) return;
     const m = S.mode;
     els.modes.querySelectorAll('button').forEach((b) => b.classList.toggle('on', b.dataset.mode === m));
     const isClock = m === 'analog' || m === 'clock';
     els.ringWrap.hidden = m === 'clock';
-    els.ringSvg.toggleAttribute('hidden', m === 'analog');
+    els.ringWrap.classList.toggle('pie-mode', m === 'pomo');
+    els.ringWrap.classList.toggle('break', m === 'pomo' && S.pomo.phase === 'break');
+    els.ringSvg.toggleAttribute('hidden', m === 'analog' || m === 'pomo');
+    if (els.pie) els.pie.toggleAttribute('hidden', m !== 'pomo');
     els.center.hidden = m === 'analog';
     if (els.analog) els.analog.toggleAttribute('hidden', m !== 'analog');
     els.clockFoot.hidden = m !== 'analog';
     els.dclock.hidden = m !== 'clock';
     els.controls.hidden = isClock;
     els.quickRow.hidden = m !== 'digital';
+    if (els.pieQuick) els.pieQuick.hidden = m !== 'pomo';
     els.focusRow.hidden = m === 'stopwatch' || isClock;
     els.pomoCfg.hidden = m !== 'pomo';
     els.laps.hidden = m !== 'stopwatch';
     els.skip.hidden = m === 'digital' || isClock;
     if (isClock) { ensureClockLoop(); updateClock(); return; }
+    if (m === 'pomo') ensurePieLoop();
 
     if (m === 'digital') {
       const d = S.digital;
@@ -142,19 +201,20 @@
       els.quickRow.querySelectorAll('.chip').forEach((c) => c.classList.toggle('sel', Number(c.dataset.min) === d.lastMin));
     } else if (m === 'pomo') {
       const p = S.pomo;
-      const total = (p.phase === 'focus' ? p.focusMin : p.breakMin) * 60 * 1000;
+      const totalMin = p.phase === 'focus' ? p.focusMin : p.breakMin;
+      const total = totalMin * 60 * 1000;
       const rem = p.running ? Math.max(0, p.endAt - Date.now()) : p.remaining;
-      els.label.textContent = p.phase === 'focus' ? '🍅 집중 시간' : '☕ 휴식 시간';
+      els.label.textContent = p.phase === 'break' ? '☕ 휴식 시간' : (p.running ? '• 남은 시간' : (rem <= 0 ? '• 시간 완료!' : '🥧 파이 타이머'));
       els.time.textContent = fmt(rem);
-      els.chip.textContent = p.phase === 'focus' ? `🍅 집중 ${p.focusMin}분` : `☕ 휴식 ${p.breakMin}분`;
-      els.chip.hidden = false;
-      setRing(els.prog, total ? rem / total : 0, els.knob);
+      els.chip.hidden = true;
+      drawPie(rem, p.phase);
       els.start.textContent = p.running ? '⏸ 일시정지' : (rem < total && rem > 0 ? '▶ 계속' : '▶ 시작');
       els.skip.textContent = '⏭ 건너뛰기';
       els.pomoFocusVal.textContent = p.focusMin;
       els.pomoBreakVal.textContent = p.breakMin;
       els.pomoInfo.textContent = `🍅 오늘 ${p.sessions}세션`;
       els.prog.style.stroke = p.phase === 'focus' ? '#F4A928' : '#63B98A';
+      if (els.pieQuick) els.pieQuick.querySelectorAll('.chip').forEach((c) => c.classList.toggle('sel', p.phase === 'focus' && Number(c.dataset.pmin) === p.focusMin));
     } else {
       const w = S.sw;
       const el = w.running ? w.elapsed + (Date.now() - w.startAt) : w.elapsed;
@@ -194,16 +254,17 @@
           p.remaining = p.breakMin * 60 * 1000;
           p.endAt = Date.now() + p.remaining;
           CT.audio.pomoBreak();
-          CT.toast('🍅 집중 끝! ☕ 휴식 시간이에요');
+          CT.toast('🥧 파이 타이머 집중 끝! ☕ 휴식 시간이에요');
         } else {
           p.phase = 'focus';
           p.remaining = p.focusMin * 60 * 1000;
           p.endAt = Date.now() + p.remaining;
           CT.audio.timerDone();
-          CT.toast('☕ 휴식 끝! 🍅 다시 집중해요');
+          CT.toast('☕ 휴식 끝! 🥧 다시 시작해요');
         }
       }
       render();
+      ensurePieLoop();
     } else if (S.mode === 'stopwatch' && S.sw.running) {
       render();
     }
@@ -312,6 +373,24 @@
     });
   }
 
+  /* ── 원판 클릭·드래그로 분 맞추기 ── */
+  function pieMinFromEvent(e) {
+    const r = els.pie.getBoundingClientRect();
+    if (!r.width) return null;
+    const dx = e.clientX - (r.left + r.width / 2), dy = e.clientY - (r.top + r.height / 2);
+    let deg = Math.atan2(dx, -dy) * 180 / Math.PI;
+    if (deg < 0) deg += 360;
+    let m = Math.round(deg / 6); if (m === 0) m = 60;
+    return CT.clamp(m, 1, 60);
+  }
+  function setPieMin(min) {
+    const p = S.pomo;
+    p.focusMin = CT.clamp(min, 1, 60); p.phase = 'focus'; p.running = false;
+    p.remaining = p.focusMin * 60 * 1000;
+    savePieCfg(); render();
+  }
+  let pieDrag = false;
+
   function toggleFull() {
     const on = document.body.classList.toggle('focus-timer');
     if (on) {
@@ -329,6 +408,8 @@
       prog: $('#tmRingProg'), knob: $('#tmRingKnob'), label: $('#tmLabel'), time: $('#tmTime'), chip: $('#tmChip'),
       start: $('#tmStart'), reset: $('#tmReset'), skip: $('#tmSkip'), quickRow: $('#tmQuickRow'),
       pomoCfg: $('#tmPomoCfg'), pomoFocusVal: $('#tmPomoFocusVal'), pomoBreakVal: $('#tmPomoBreakVal'), pomoInfo: $('#tmPomoInfo'),
+      pie: $('#tmPieSvg'), pieSlice: $('#tmPieSlice'), pieTicks: $('#tmPieTicks'), pieNums: $('#tmPieNums'), pieKnob: $('#tmPieKnob'), pieNeedle: $('#tmPieNeedle'),
+      pieQuick: $('#tmPieQuick'),
       laps: $('#tmLaps'), focusRow: $('#tmFocusRow'), focus: $('#tmFocus'),
       ringSvg: $('#tmRingSvg'), analog: $('#tmAnalog'), center: $('#tmCenter'), clockFoot: $('#tmClockFoot'),
       cfDate: $('#cfDate'), cfTime: $('#cfTime'), dclock: $('#tmDClock'), dcDate: $('#dcDate'), dcToggle: $('#dcToggle'),
@@ -337,6 +418,24 @@
     };
     els.prog.style.strokeDasharray = C.toFixed(2);
     els.prog.style.strokeDashoffset = C.toFixed(2);
+    buildPie();
+    if (els.pie) {
+      els.pie.addEventListener('pointerdown', (e) => {
+        if (S.mode !== 'pomo') return;
+        pieDrag = true; try { els.pie.setPointerCapture(e.pointerId); } catch (err) {}
+        const m = pieMinFromEvent(e); if (m) { setPieMin(m); CT.audio.tick(); }
+      });
+      els.pie.addEventListener('pointermove', (e) => {
+        if (!pieDrag || S.mode !== 'pomo') return;
+        const m = pieMinFromEvent(e); if (m && m !== S.pomo.focusMin) { setPieMin(m); CT.audio.tick(); }
+      });
+      const endDrag = () => { pieDrag = false; };
+      els.pie.addEventListener('pointerup', endDrag);
+      els.pie.addEventListener('pointercancel', endDrag);
+    }
+    if (els.pieQuick) els.pieQuick.querySelectorAll('[data-pmin]').forEach((c) => c.addEventListener('click', () => {
+      CT.audio.tick(); setPieMin(Number(c.dataset.pmin));
+    }));
 
     els.dcToggle.addEventListener('click', () => {
       S.clock24 = !S.clock24; CT.store.set('ct_clock24_v1', S.clock24);
@@ -361,10 +460,10 @@
     }));
     els.pomoCfg.querySelectorAll('[data-pstep]').forEach((b) => b.addEventListener('click', () => {
       const p = S.pomo, d = Number(b.dataset.d);
-      if (b.dataset.pstep === 'focus') p.focusMin = CT.clamp(p.focusMin + d, 1, 90);
-      else p.breakMin = CT.clamp(p.breakMin + d, 1, 60);
+      if (b.dataset.pstep === 'focus') p.focusMin = CT.clamp(p.focusMin + d, 1, 60);
+      else p.breakMin = CT.clamp(p.breakMin + d, 1, 30);
       p.running = false; p.phase = 'focus'; p.remaining = p.focusMin * 60 * 1000;
-      CT.audio.tick(); render();
+      savePieCfg(); CT.audio.tick(); render();
     }));
     els.focus.value = S.focusText;
     els.focus.addEventListener('input', CT.debounce(() => {

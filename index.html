@@ -11,9 +11,9 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
 <meta name="apple-mobile-web-app-title" content="교실 도구">
 <link rel="manifest" href="manifest.json">
-<link rel="icon" href="icons/icon-192.png?v=100" sizes="192x192" type="image/png">
-<link rel="apple-touch-icon" href="icons/apple-touch-icon.png?v=100">
-<link rel="stylesheet" href="css/style.css">
+<link rel="icon" href="icons/icon-192.png?v=101" sizes="192x192" type="image/png">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png?v=101">
+<link rel="stylesheet" href="css/style-v101.css">
 </head>
 <body>
 <div class="app" id="app">
@@ -43,10 +43,6 @@
   <!-- ───── 오른쪽 메인 ───── -->
   <div class="main">
     <header class="topbar">
-      <div class="tb-left">
-        <h1 class="tb-title">우리 반 보드</h1>
-        <button class="class-pill" id="classPill" title="학급 이름 바꾸기">6학년 2반</button>
-      </div>
       <div class="tb-right">
         <button class="date-pill" id="datePill" title="오늘 알림장 보기">📅 <span id="datePillTxt">1월 1일 (금)</span></button>
         <button class="icon-btn tb-set" id="btnSettingsM" title="설정" aria-label="설정">⚙️</button>
@@ -61,7 +57,7 @@
           <div class="tm-head">
             <div class="seg tm-modes" id="tmModes">
               <button data-mode="digital" class="on">⏱️ 디지털 타이머</button>
-              <button data-mode="pomo">🍅 뽀모도로</button>
+              <button data-mode="pomo">🥧 파이 타이머</button>
               <button data-mode="stopwatch">⏲️ 스톱워치</button>
               <button data-mode="analog">🕐 아날로그 시계</button>
               <button data-mode="clock">📟 디지털 시계</button>
@@ -77,6 +73,28 @@
                 <circle class="ring-track" cx="200" cy="200" r="170"/>
                 <circle class="ring-prog" id="tmRingProg" cx="200" cy="200" r="170"/>
                 <circle class="ring-knob" id="tmRingKnob" cx="200" cy="30" r="9"/>
+              </svg>
+              <svg class="pie-svg" id="tmPieSvg" viewBox="0 0 400 400" aria-hidden="true" hidden>
+                <defs>
+                  <radialGradient id="pieFocusGrad" cx="42%" cy="36%" r="72%">
+                    <stop offset="0%" stop-color="#FFA48F"/>
+                    <stop offset="58%" stop-color="#FA7661"/>
+                    <stop offset="100%" stop-color="#EE5443"/>
+                  </radialGradient>
+                  <radialGradient id="pieBreakGrad" cx="42%" cy="36%" r="72%">
+                    <stop offset="0%" stop-color="#9BE8C3"/>
+                    <stop offset="58%" stop-color="#5FCB9C"/>
+                    <stop offset="100%" stop-color="#3BAF84"/>
+                  </radialGradient>
+                </defs>
+                <circle cx="200" cy="200" r="186" fill="#FFFDF8" stroke="#EFE2C8" stroke-width="3"/>
+                <circle cx="200" cy="200" r="134" fill="#FBF2E2"/>
+                <path id="tmPieSlice" d="" fill="url(#pieFocusGrad)" stroke="#FFFFFF" stroke-width="2.5" stroke-linejoin="round"/>
+                <g id="tmPieTicks"></g>
+                <g id="tmPieNums" font-family="MapoHanareum, sans-serif" fill="#5B452C" text-anchor="middle" dominant-baseline="central"></g>
+                <line id="tmPieNeedle" x1="200" y1="200" x2="200" y2="72" stroke="#FFFFFF" stroke-width="4" stroke-linecap="round" opacity=".92"/>
+                <circle id="tmPieKnob" cx="200" cy="72" r="9.5" fill="#FFFFFF" stroke="#E05545" stroke-width="4"/>
+                <circle cx="200" cy="200" r="7" fill="#FFFFFF" opacity=".9"/>
               </svg>
               <svg class="analog-clock" id="tmAnalog" viewBox="0 0 400 400" hidden aria-label="아날로그 시계">
                 <circle cx="200" cy="200" r="170" fill="#FFFDF8" stroke="#EFE2C8" stroke-width="3"/>
@@ -116,6 +134,17 @@
               <button class="chip sel" data-min="15">15분</button>
               <button class="chip" data-min="25">25분</button>
             </div>
+            <div class="tm-quick tm-pie-quick" id="tmPieQuick" hidden>
+              <span class="q-lbl">빠른 시간</span>
+              <button class="chip" data-pmin="5">5분</button>
+              <button class="chip" data-pmin="10">10분</button>
+              <button class="chip" data-pmin="15">15분</button>
+              <button class="chip" data-pmin="20">20분</button>
+              <button class="chip" data-pmin="30">30분</button>
+              <button class="chip" data-pmin="45">45분</button>
+              <button class="chip" data-pmin="60">60분</button>
+              <span class="pie-hint">원판을 누르거나 끌어서 맞춰요</span>
+            </div>
             <div class="tm-pomo-cfg" id="tmPomoCfg" hidden>
               <div class="stp-group"><span class="stp-lbl">🍅 집중</span><button class="stp-btn" data-pstep="focus" data-d="-1">−</button><b id="tmPomoFocusVal">25</b><span class="stp-unit">분</span><button class="stp-btn" data-pstep="focus" data-d="1">+</button></div>
               <div class="stp-group"><span class="stp-lbl">☕ 휴식</span><button class="stp-btn" data-pstep="break" data-d="-1">−</button><b id="tmPomoBreakVal">5</b><span class="stp-unit">분</span><button class="stp-btn" data-pstep="break" data-d="1">+</button></div>
@@ -140,6 +169,7 @@
               <span class="pill" id="ckMeta">4개 항목 · 24명</span>
             </div>
             <div class="ck-stats">
+              <button class="pill-btn ck-low-btn" id="ckLow" type="button" title="1~2학년도 손이 닿는 낮은 곳에 모아 보여요">🧒 저학년 낮게 보기 <b>OFF</b></button>
               <span class="ck-legend"><i class="lg-oval"></i>완료 — 다시 누르면 취소</span>
               <div class="ck-all">
                 <span class="ck-all-l">모두 끝낸 학생</span>
@@ -257,13 +287,13 @@
           <div class="pk-bar bar-card">
             <div class="seg pk-modes" id="pkModes">
               <button data-pmode="person">🙋 개인 뽑기</button>
-              <button data-pmode="group" class="on">👥 모둠 뽑기</button>
-              <button data-pmode="order">🔢 모둠 순서</button>
+              <button data-pmode="group" class="on">👥 모둠 뽑기·순서</button>
             </div>
             <div class="pk-theme-wrap">
               <span class="pk-theme-lbl">테마</span>
               <div class="seg pk-themes" id="pkThemes">
-                <button data-ptheme="race" class="on">🏁 달리기</button>
+                <button data-ptheme="race" class="on">🐾 동물 달리기</button>
+                <button data-ptheme="car">🏎️ 레이싱</button>
                 <button data-ptheme="wheel">🎡 룰렛</button>
               </div>
               <button class="pill-btn" id="pkSound">🔊 소리 ON</button>
@@ -280,7 +310,9 @@
                   <span class="live-dot"></span><span class="live-lbl">LIVE</span><span class="live-sep">│</span><span class="live-txt" id="pkLiveTxt">출발을 기다리는 중!</span>
                 </div>
               </div>
-              <div class="pk-lanes" id="pkLanes"></div>
+              <div class="pk-lanes" id="pkLanes">
+                <canvas class="pk-race-fx" id="pkRaceFx"></canvas>
+              </div>
               <div class="pk-person" id="pkPerson" hidden>
                 <div class="pk-person-card">
                   <div class="pk-person-top">🙋 오늘의 발표자</div>
@@ -460,16 +492,16 @@
 <div class="modal-root" id="modalRoot"></div>
 <div class="toast-root" id="toastRoot" aria-live="polite"></div>
 
-<script src="js/util.js"></script>
-<script src="js/audio.js"></script>
-<script src="js/sprites.js"></script>
-<script src="js/timer.js"></script>
-<script src="js/checklist.js"></script>
-<script src="js/board.js"></script>
-<script src="js/notice.js"></script>
-<script src="js/picker.js"></script>
-<script src="js/clean.js"></script>
-<script src="js/settings.js"></script>
-<script src="js/app.js"></script>
+<script src="js/v101/util.js"></script>
+<script src="js/v101/audio.js"></script>
+<script src="js/v101/sprites.js"></script>
+<script src="js/v101/timer.js"></script>
+<script src="js/v101/checklist.js"></script>
+<script src="js/v101/board.js"></script>
+<script src="js/v101/notice.js"></script>
+<script src="js/v101/picker.js"></script>
+<script src="js/v101/clean.js"></script>
+<script src="js/v101/settings.js"></script>
+<script src="js/v101/app.js"></script>
 </body>
 </html>

@@ -27,10 +27,6 @@
       <div class="modal-head"><div class="modal-title">⚙️ 교실 도구 설정</div><span class="modal-sub">이 기기에만 저장돼요</span><button class="modal-close" type="button" data-close>✕</button></div>
       <div class="set-grid">
         <div class="set-field">
-          <label class="set-label" for="setClass">🏫 학급 이름</label>
-          <input class="set-input" id="setClass" maxlength="14" value="${CT.esc(CT.getClass())}" placeholder="예: 6학년 2반" autocomplete="off">
-        </div>
-        <div class="set-field">
           <label class="set-label" for="setNames">👥 학생 명단 <span class="sub">한 줄에 한 명 · 번호를 붙여 붙여넣어도 돼요 (예: 1 민준)</span></label>
           <div class="set-row">
             <div class="stp-group"><span class="stp-lbl">인원수</span><button class="stp-btn" type="button" id="setStuDown">−</button><b id="setStuCount">0</b><span class="stp-unit">명</span><button class="stp-btn" type="button" id="setStuUp">+</button></div>
@@ -112,11 +108,7 @@
       if (names.length < 1) { CT.toast('학생을 1명 이상 넣어 주세요'); namesEl.focus(); return false; }
       if (names.length > 40) names = names.slice(0, 40);
       CT.setStudents(names);
-      // 2) 학급 이름
-      const cname = (modal.querySelector('#setClass').value || '').trim().slice(0, 14) || '우리 반';
-      CT.store.set('ct_class_v1', cname);
-      if (CT.app) CT.app.setClass(cname);
-      // 3) 모둠 수
+      // 2) 모둠 수
       const g = CT.getGroups(); g.count = CT.clamp(work.groups, 2, 8); CT.saveGroups(g);
       if (CT.picker) CT.picker.onRosterChange();
       if (CT.checklist) CT.checklist.onShow();
@@ -129,7 +121,7 @@
     const back = CT.$('#modalRoot .modal-back');
     if (back) back.addEventListener('pointerdown', (e) => { if (e.target === back) CT.closeModal(); });
 
-    if (focusClass) { const c = modal.querySelector('#setClass'); c.focus(); c.select(); }
+    if (focusClass) { const c = modal.querySelector('#setNames'); if (c) c.focus(); }
   }
 
   CT.settings = { open };
