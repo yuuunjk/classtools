@@ -193,7 +193,7 @@
     d.className = 'tbox'; d.dataset.id = t.id;
     d.style.left = t.x + 'px'; d.style.top = t.y + 'px'; d.style.setProperty('--fs', t.fs + 'px');
     d.innerHTML = `<div class="tbox-head"><span class="tbox-tag">T 타이핑 상자</span>
-      <div class="tbox-ctl"><button type="button" data-act="dec" title="글씨 작게">A−</button><button type="button" data-act="inc" title="글씨 크게">A+</button><button type="button" class="del" data-act="del" title="삭제">✕</button></div></div>
+      <div class="tbox-ctl"><button type="button" data-act="dec" title="글씨 작게">A−</button><span class="tbox-fs">${t.fs}px</span><button type="button" data-act="inc" title="글씨 크게">A+</button><button type="button" class="del" data-act="del" title="삭제">✕</button></div></div>
       <div class="tbox-body" contenteditable="plaintext-only" spellcheck="false" data-ph="여기에 입력…"></div>`;
     const body = d.querySelector('.tbox-body');
     body.textContent = t.text || '';
@@ -225,8 +225,9 @@
     d.querySelectorAll('.tbox-ctl button').forEach((b) => b.addEventListener('click', (e) => {
       e.stopPropagation();
       const act = b.dataset.act;
-      if (act === 'inc') { t.fs = CT.clamp(t.fs + 4, 16, 120); d.style.setProperty('--fs', t.fs + 'px'); saveSoon(); CT.audio.tick(); }
-      if (act === 'dec') { t.fs = CT.clamp(t.fs - 4, 16, 120); d.style.setProperty('--fs', t.fs + 'px'); saveSoon(); CT.audio.tick(); }
+      const fsV = d.querySelector('.tbox-fs');
+      if (act === 'inc') { t.fs = CT.clamp(t.fs + 4, 16, 120); d.style.setProperty('--fs', t.fs + 'px'); if (fsV) fsV.textContent = t.fs + 'px'; saveSoon(); CT.audio.tick(); }
+      if (act === 'dec') { t.fs = CT.clamp(t.fs - 4, 16, 120); d.style.setProperty('--fs', t.fs + 'px'); if (fsV) fsV.textContent = t.fs + 'px'; saveSoon(); CT.audio.tick(); }
       if (act === 'del') {
         pushUndo();
         S.texts = S.texts.filter((x) => x.id !== t.id);

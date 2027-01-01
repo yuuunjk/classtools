@@ -3,11 +3,10 @@
   const CT = window.CT;
   const $ = CT.$;
   const C = 2 * Math.PI * 170;
-  const FREQ = ['물통 가져가기', '읽을 책 챙기기'];
-
   const S = {
-    mode: 'clean', min: 7, sec: 0, chair: true,
-    notes: [], noteDate: CT.todayKey(),
+    mode: 'clean', min: 7, sec: 0, dutyMin: 3, dutySec: 0, chair: true,
+    title: CT.store.get('ct_clean_title_v1', '') || '',
+    note: '', noteDate: CT.todayKey(),
     stage: 0, running: false, started: false, done: false,
     remaining: 0, endAt: 0
   };
@@ -18,26 +17,39 @@
     const v = CT.store.get('ct_clean_v1', null) || {};
     if (['clean', 'duty', 'both'].includes(v.mode)) S.mode = v.mode;
     if (Number.isFinite(v.min)) S.min = CT.clamp(Math.round(v.min), 0, 60);
-    if (Number.isFinite(v.sec)) S.sec = CT.clamp(Math.round(v.sec / 5) * 5, 0, 55);
+    if (Number.isFinite(v.sec)) S.sec = CT.clamp(Math.round(v.sec), 0, 59);
+    if (Number.isFinite(v.dutyMin)) S.dutyMin = CT.clamp(Math.round(v.dutyMin), 0, 60);
+    if (Number.isFinite(v.dutySec)) S.dutySec = CT.clamp(Math.round(v.dutySec), 0, 59);
     if (typeof v.chair === 'boolean') S.chair = v.chair;
     if (!S.min && !S.sec) S.min = 7;
-    if (v.noteDate === CT.todayKey() && Array.isArray(v.notes)) {
-      S.notes = v.notes.filter((n) => n && typeof n.text === 'string').map((n) => ({ id: n.id || CT.uid(), text: n.text }));
+    if (!S.dutyMin && !S.dutySec) S.dutyMin = 3;
+    if (v.noteDate === CT.todayKey()) {
+      if (typeof v.note === 'string') S.note = v.note;
+      else if (Array.isArray(v.notes)) S.note = v.notes.map((n) => (n && n.text) || '').filter(Boolean).join('\n');
       S.noteDate = v.noteDate;
-    } else { S.notes = []; S.noteDate = CT.todayKey(); }
+    } else { S.note = ''; S.noteDate = CT.todayKey(); }
   }
   function save() {
-    CT.store.set('ct_clean_v1', { mode: S.mode, min: S.min, sec: S.sec, chair: S.chair, noteDate: S.noteDate, notes: S.notes });
+    CT.store.set('ct_clean_v1', { mode: S.mode, min: S.min, sec: S.sec, dutyMin: S.dutyMin, dutySec: S.dutySec, chair: S.chair, noteDate: S.noteDate, note: S.note });
   }
+  const saveNoteSoon = CT.debounce(() => { S.noteDate = CT.todayKey(); save(); }, 250);
 
-  const unitTotal = () => Math.max(1000, Math.round((S.min * 60 + S.sec) * 1000));
+  function stageMinSec(stage) {
+    if (S.mode === 'both' && stage === 1) return [S.dutyMin, S.dutySec];
+    return [S.min, S.sec];
+  }
+  const unitTotal = (stage) => {
+    const a = stageMinSec(stage === undefined ? S.stage : stage);
+    return Math.max(1000, Math.round((a[0] * 60 + a[1]) * 1000));
+  };
   function fmt(ms) {
     const s = Math.max(0, Math.ceil(ms / 1000));
     return CT.pad2(Math.floor(s / 60)) + ':' + CT.pad2(s % 60);
   }
-  function perStageLabel() {
-    if (S.sec) return `${S.min}분 ${S.sec}초`;
-    return `${S.min}분`;
+  function perStageLabel(stage) {
+    const a = stageMinSec(stage === undefined ? S.stage : stage);
+    if (a[1]) return `${a[0]}분 ${a[1]}초`;
+    return `${a[0]}분`;
   }
   function stageLabel() {
     if (S.mode === 'both') return S.stage === 0 ? '청소' : '1인1역';
@@ -77,7 +89,7 @@
     // 라벨·시간·칩
     els.label.textContent = S.done ? '• 정리 끝!' : (S.mode === 'both' ? `• ${S.stage === 0 ? '① 청소' : '② 1인1역'} 남은 시간` : (S.running ? '• 남은 시간' : (S.started ? '• 잠시 멈춤' : '• 남은 시간')));
     els.time.textContent = S.done ? '00:00' : fmt(rem);
-    els.chip.textContent = S.mode === 'both' ? `총 ${perStageLabel()} × 2단계` : `총 ${perStageLabel()}`;
+    els.chip.textContent = S.mode === 'both' ? `총 🧹 ${perStageLabel(0)} → 🙋 ${perStageLabel(1)}` : `총 ${perStageLabel(0)}`;
     setRing(S.done ? 0 : (total ? rem / total : 0), els.knob);
     // 버튼
     els.start.disabled = S.running;
@@ -89,17 +101,13 @@
     els.chairLbl.textContent = S.chair ? 'ON' : 'OFF';
     // 완료 배너
     els.done0.hidden = !S.done;
-    // 시간 설정값
-    els.minVal.textContent = CT.pad2(S.min);
-    els.secVal.textContent = CT.pad2(S.sec);
-    els.quick.querySelectorAll('.chip').forEach((c) => c.classList.toggle('sel', Number(c.dataset.cmin) === S.min && S.sec === 0));
-    renderNotes();
-  }
-
-  function renderNotes() {
-    els.noteCnt.textContent = `${S.notes.length}개`;
-    els.noteList.innerHTML = S.notes.map((n) => `<div class="cln-note-item" data-id="${n.id}"><span class="txt">${CT.esc(n.text)}</span><button type="button" title="삭제" aria-label="삭제">✕</button></div>`).join('');
-    els.notesTimer.innerHTML = S.notes.map((n) => `<span class="cln-note-chip">${CT.esc(n.text)}</span>`).join('');
+    // 시간 설정 입력칸 — 숫자 직접 입력 (분 : 초)
+    const both = S.mode === 'both';
+    els.rowDuty.hidden = !both;
+    els.rowCleanLbl.textContent = S.mode === 'duty' ? '🙋 1인1역' : '🧹 청소';
+    const setVal = (el, v) => { if (document.activeElement !== el) el.value = CT.pad2(v); };
+    setVal(els.minInput, S.min); setVal(els.secInput, S.sec);
+    setVal(els.dutyMinInput, S.dutyMin); setVal(els.dutySecInput, S.dutySec);
   }
 
   function tick() {
@@ -108,7 +116,7 @@
     const now = Date.now();
     if (now >= S.endAt) {
       if (S.mode === 'both' && S.stage === 0) {
-        S.stage = 1; S.remaining = unitTotal(); S.endAt = now + S.remaining;
+        S.stage = 1; S.remaining = unitTotal(1); S.endAt = now + S.remaining;
         CT.audio.cleanStage();
         CT.toast('🧹 청소 끝! 이어서 🙋 1인1역 시작!');
         render();
@@ -126,13 +134,13 @@
 
   function resetIdle() {
     S.running = false; S.started = false; S.done = false; S.stage = 0;
-    S.remaining = unitTotal(); S.endAt = 0;
+    S.remaining = unitTotal(0); S.endAt = 0;
     render();
   }
   function start() {
     if (S.running) return;
     CT.audio.unlock();
-    if (S.done || S.remaining <= 0) { S.done = false; S.stage = 0; S.remaining = unitTotal(); }
+    if (S.done || S.remaining <= 0) { S.done = false; S.stage = 0; S.remaining = unitTotal(0); }
     S.started = true; S.running = true; S.endAt = Date.now() + S.remaining;
     CT.audio.pop(); render();
   }
@@ -141,19 +149,27 @@
     S.remaining = Math.max(0, S.endAt - Date.now()); S.running = false;
     CT.audio.tick(); render();
   }
-  function setMinSec(min, sec) {
-    S.min = CT.clamp(min, 0, 60); S.sec = ((sec % 60) + 60) % 60;
-    if (!S.min && !S.sec) { if (min !== 0) S.min = 1; else S.sec = 55; }
-    resetIdle(); save(); CT.audio.tick();
+  function onlyDigits(el, maxLen) {
+    const v = String(el.value || '').replace(/\D/g, '').slice(0, maxLen);
+    if (v !== el.value) el.value = v;
+    return v;
   }
-  function addNote(text) {
-    const t = String(text || '').trim().slice(0, 40);
-    if (!t) return false;
-    if (S.notes.some((n) => n.text === t)) { CT.toast('이미 오늘 안내에 있어요'); return false; }
-    S.notes.push({ id: CT.uid(), text: t }); save(); renderNotes(); CT.audio.tick();
-    return true;
+  function applyTimeInputs(kind) {
+    if (kind === 'duty') {
+      S.dutyMin = CT.clamp(Number(els.dutyMinInput.value || 0), 0, 60);
+      S.dutySec = CT.clamp(Number(els.dutySecInput.value || 0), 0, 59);
+    } else {
+      S.min = CT.clamp(Number(els.minInput.value || 0), 0, 60);
+      S.sec = CT.clamp(Number(els.secInput.value || 0), 0, 59);
+    }
+    resetIdle(); save();
   }
-
+  function bindTimeInput(inp, kind) {
+    inp.addEventListener('input', () => { onlyDigits(inp, 2); applyTimeInputs(kind); });
+    inp.addEventListener('focus', () => { try { inp.select(); } catch (e) {} });
+    inp.addEventListener('blur', () => { render(); });
+    inp.addEventListener('keydown', (e) => { if (e.key === 'Enter' && !e.isComposing) { e.preventDefault(); onlyDigits(inp, 2); applyTimeInputs(kind); start(); } });
+  }
   function toggleFull() {
     const on = document.body.classList.toggle('focus-clean');
     els.full.textContent = on ? '⛶ 나가기' : '⛶ 전체 화면';
@@ -169,13 +185,18 @@
       modes: $('#clnModes'), badge: $('#clnModeBadge'), steps: $('#clnSteps'), title: $('#clnTitle'),
       chairRibbon: $('#clnChairRibbon'), done0: $('#clnDone'), prog: $('#clnRingProg'), knob: $('#clnRingKnob'),
       label: $('#clnLabel'), time: $('#clnTime'), chip: $('#clnChip'), chairChip: $('#clnChairChip'),
-      start: $('#clnStart'), pause: $('#clnPause'), reset: $('#clnReset'), quick: $('.cln-quick'),
-      minVal: $('#clnMinVal'), secVal: $('#clnSecVal'), minDown: $('#clnMinDown'), minUp: $('#clnMinUp'), secDown: $('#clnSecDown'), secUp: $('#clnSecUp'),
-      chair: $('#clnChair'), chairLbl: $('#clnChairLbl'), noteInput: $('#clnNoteInput'), noteAdd: $('#clnNoteAdd'),
-      noteCnt: $('#clnNoteCnt'), noteList: $('#clnNoteList'), noteFreq: $('#clnFreq'), notesTimer: $('#clnNotesTimer'), full: $('#clnFull')
+      start: $('#clnStart'), pause: $('#clnPause'), reset: $('#clnReset'),
+      rowClean: $('#clnRowClean'), rowCleanLbl: $('#clnRowCleanLbl'), rowDuty: $('#clnRowDuty'),
+      minInput: $('#clnMinInput'), secInput: $('#clnSecInput'), dutyMinInput: $('#clnDutyMinInput'), dutySecInput: $('#clnDutySecInput'),
+      chair: $('#clnChair'), chairLbl: $('#clnChairLbl'), noteArea: $('#clnNoteArea'), full: $('#clnFull')
     };
     load();
     els.prog.style.strokeDasharray = C.toFixed(2); els.prog.style.strokeDashoffset = C.toFixed(2);
+    if (els.title) {
+      els.title.value = S.title;
+      els.title.addEventListener('input', CT.debounce(() => { S.title = els.title.value; CT.store.set('ct_clean_title_v1', S.title); }, 200));
+      els.title.addEventListener('keydown', (e) => { if (e.key === 'Enter' && !e.isComposing) { e.preventDefault(); els.title.blur(); } });
+    }
     resetIdle();
 
     els.modes.addEventListener('click', (e) => {
@@ -185,20 +206,13 @@
     els.start.addEventListener('click', start);
     els.pause.addEventListener('click', pause);
     els.reset.addEventListener('click', () => { resetIdle(); CT.audio.tick(); });
-    els.quick.addEventListener('click', (e) => { const b = e.target.closest('[data-cmin]'); if (b) setMinSec(Number(b.dataset.cmin), 0); });
-    els.minDown.addEventListener('click', () => setMinSec(S.min - 1, S.sec));
-    els.minUp.addEventListener('click', () => setMinSec(S.min + 1, S.sec));
-    els.secDown.addEventListener('click', () => setMinSec(S.min, S.sec - 5));
-    els.secUp.addEventListener('click', () => setMinSec(S.min, S.sec + 5));
+    bindTimeInput(els.minInput, 'main'); bindTimeInput(els.secInput, 'main');
+    bindTimeInput(els.dutyMinInput, 'duty'); bindTimeInput(els.dutySecInput, 'duty');
     els.chair.addEventListener('change', () => { S.chair = els.chair.checked; save(); CT.audio.tick(); render(); });
-    els.noteAdd.addEventListener('click', () => { if (addNote(els.noteInput.value)) els.noteInput.value = ''; });
-    els.noteInput.addEventListener('keydown', (e) => { if (e.key === 'Enter' && !e.isComposing) { e.preventDefault(); if (addNote(els.noteInput.value)) els.noteInput.value = ''; } });
-    els.noteList.addEventListener('click', (e) => {
-      const b = e.target.closest('button'); if (!b) return;
-      const item = b.closest('.cln-note-item'); const id = item.dataset.id;
-      S.notes = S.notes.filter((n) => n.id !== id); save(); renderNotes(); CT.audio.tick();
-    });
-    els.noteFreq.addEventListener('click', (e) => { const b = e.target.closest('[data-note]'); if (b) addNote(b.dataset.note); });
+    if (els.noteArea) {
+      els.noteArea.value = S.note;
+      els.noteArea.addEventListener('input', () => { S.note = els.noteArea.value; saveNoteSoon(); });
+    }
     els.full.addEventListener('click', toggleFull);
     document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && document.body.classList.contains('focus-clean')) toggleFull(); });
     document.addEventListener('fullscreenchange', () => {

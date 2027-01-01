@@ -1,9 +1,10 @@
-/* ═══ ⑤ 발표 뽑기 v1.1.0 r1 — 🙋 개인 뽑기 · 👥 모둠 뽑기(룰렛) · 🔢 모둠 순서(정면 달리기 + 스크롤 카메라) ═══
+/* ═══ ⑤ 발표 뽑기 v1.1.0 r2 — 🙋 개인 뽑기 · 👥 모둠 뽑기(룰렛) · 🔢 모둠 순서(정면 달리기 + 스크롤 카메라 + 3막 드라마) ═══
    · 달리기: 100m 월드 + 스크롤 카메라 — 선두권을 따라가며 10m마다 거리 표식·점선·양옆 잔디/연석·깃발/콘/타이어가 위로 쏙쏙 흐름
    · 레인: 위 → 아래 세로 평행(2~8) · 정면 스프라이트(assets/racers_front) · 머리 위 풍선 번호
    · 막판 85~100m: 카메라가 결승선 뷰에서 멈추고(결승선 82% 높이) 체커기 결승선을 하나씩 밟고 통과
    · 완주: 나무 그루터기 ‘순위’ 시상대 중앙 블러 팝업 + 빵빠레 + 색종이
-   · 모둠 뽑기·개인 룰렛: 파스텔 쇼룸 룰렛 + 전구 림 + 리본 포인터 + GO! 버튼                    */
+   · r2: 시나리오 3종(🔥 대역전 35% · ⚡ 엎치락뒤치락 35% · 👑 와이어 투 와이어 30%) 무작위 — LIVE 역전 팝·휙! 소리·막판 스퍼트 배지·⚡ 대역전 말풍선
+   · r2: 일러스트 트랙 질감·양옆 풍경·결승 리본, 룰렛 라벨 정중앙 정렬·모둠수 원탭·확대                 */
 (function () {
   const CT = window.CT;
   const $ = CT.$;
@@ -70,6 +71,7 @@
     groups: null, racers: [], candidates: null, order: [], winner: null,
     token: 0, raf: 0, geo: null, liveKey: '', confettiRun: 0,
     parts: [], fxCtx: null, leaderIdx: -1, camD: 0, ppm: 1, boostLvl: 0, finView: false, raceT: 0,
+    scenario: '', variant: '', lastWhooshT: -9, liveFlashUntil: 0, overtakeTimer: 0,
     wheel: { items: [], rotation: 0 }
   };
   let els = {};
@@ -83,17 +85,33 @@
   if (pm === 'group' || pm === 'order') pm = 'order';       // v1.0.1의 ‘group’ → 모둠 순서로 이어 감
   if (!['person', 'draw', 'order'].includes(pm)) pm = 'order';
   S.mode = pm;
-  if (pm === 'draw') S.theme = 'wheel';
-  else if (pm === 'order') S.theme = S.orderTheme;
-  else S.theme = S.personTheme;
+  /* r2 확정: 개인 뽑기·모둠 뽑기 = 룰렛 전용 / 모둠 순서 = 달리기 전용 */
+  S.theme = pm === 'order' ? S.orderTheme : 'wheel';
+  S.filter = ['all', 'M', 'F', 'odd', 'even'].includes(prefs.filter) ? prefs.filter : 'all';
   S.exclude = !!CT.store.get('ct_pick_exclude_v1', false);
   S.picked = (CT.store.get('ct_picked_v1', []) || []).filter((i) => Number.isInteger(i));
 
   function savePrefs() {
-    CT.store.set('ct_pick_prefs_v1', { mode: S.mode, theme: S.theme, personTheme: S.personTheme, orderTheme: S.orderTheme });
+    CT.store.set('ct_pick_prefs_v1', { mode: S.mode, theme: S.theme, orderTheme: S.orderTheme, filter: S.filter });
     CT.store.set('ct_pick_exclude_v1', S.exclude);
     CT.store.set('ct_picked_v1', S.picked);
   }
+  /* 개인 뽑기 대상 필터 — 전체 · 남 · 여 · 홀수(번호) · 짝수(번호) */
+  function personalPool(ignoreExclude) {
+    const stus = students(); const gens = CT.getGenders();
+    const out = [];
+    for (let i = 0; i < stus.length; i++) {
+      const num = i + 1, g = gens[i];
+      if (S.filter === 'M' && g !== 'M') continue;
+      if (S.filter === 'F' && g !== 'F') continue;
+      if (S.filter === 'odd' && num % 2 === 0) continue;
+      if (S.filter === 'even' && num % 2 === 1) continue;
+      if (!ignoreExclude && S.exclude && S.picked.includes(i)) continue;
+      out.push(i);
+    }
+    return out;
+  }
+  const FILTER_LABEL = { all: '전체', M: '남', F: '여', odd: '홀수 번호', even: '짝수 번호' };
   const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
   const students = () => CT.getStudents();
   const isRaceTheme = (t) => t === 'race' || t === 'car';
@@ -107,7 +125,8 @@
   /* ───────── 공용 UI ───────── */
   function badgeText() {
     if (S.mode === 'person') {
-      return S.theme === 'wheel' ? `🎡 개인 룰렛 · ${students().length}명` : `🙋 개인 뽑기 · ${students().length}명`;
+      const n = personalPool().length;
+      return `🎡 개인 룰렛 · ${S.filter === 'all' ? '' : FILTER_LABEL[S.filter] + ' '}${n}명`;
     }
     const n = CT.getGroups().count;
     if (S.mode === 'draw') return `🎡 모둠 뽑기 · ${n}개 모둠`;
@@ -115,7 +134,7 @@
     return `🐾 모둠 순서 · ${n}개 모둠 · 동물 달리기`;
   }
   function goLabel() {
-    if (S.theme === 'wheel') return S.status === 'spinning' ? '🎡 돌리는 중…' : '🎡 돌리기';
+    if (S.mode !== 'order') return S.status === 'spinning' ? '🎡 돌리는 중…' : '🎡 돌리기';
     return S.status === 'running' || S.status === 'countdown' ? '🏁 달리는 중…' : '🏁 출발!';
   }
   function updateButtons() {
@@ -125,16 +144,30 @@
     if (els.wheelHub) els.wheelHub.disabled = S.status !== 'idle' || S.theme !== 'wheel';
     syncGroupPick();
   }
+  function syncFilterBtns() {
+    if (!els.filter) return;
+    els.filter.querySelectorAll('button').forEach((b) => {
+      const on = b.dataset.pfilter === S.filter;
+      b.classList.toggle('on', on); b.setAttribute('aria-pressed', on ? 'true' : 'false');
+    });
+    els.filter.classList.toggle('is-off', S.status !== 'idle');
+  }
   function syncTopButtons() {
     els.modes.querySelectorAll('button').forEach((b) => b.classList.toggle('on', b.dataset.pmode === S.mode));
-    const draw = S.mode === 'draw';
-    const order = S.mode === 'order';
-    if (els.themes) els.themes.hidden = draw;
-    if (els.themeTag) els.themeTag.hidden = !draw;
-    els.themes.querySelectorAll('button').forEach((b) => {
-      b.hidden = order && b.dataset.ptheme === 'wheel';
+    const person = S.mode === 'person', order = S.mode === 'order';
+    if (els.filter) els.filter.hidden = !person;
+    const lbl = els.themeLbl || (els.themeLbl = document.querySelector('.pk-theme-lbl'));
+    if (lbl) lbl.hidden = !order;
+    if (els.themes) els.themes.hidden = !order;
+    if (els.themeTag) {
+      els.themeTag.hidden = order;
+      els.themeTag.textContent = person ? '🎡 개인 룰렛' : '🎡 모둠 룰렛';
+    }
+    if (els.themes) els.themes.querySelectorAll('button').forEach((b) => {
+      b.hidden = false;
       b.classList.toggle('on', b.dataset.ptheme === S.theme);
     });
+    syncFilterBtns();
   }
   function syncExcludeBtn() {
     [els.exclude, els.excludeW].forEach((b) => {
@@ -145,18 +178,34 @@
     });
   }
   function syncGroupPick() {
-    if (!els.groupPick) return;
-    const show = S.mode === 'order' && isRaceTheme(S.theme);
-    els.groupPick.hidden = !show;
-    if (!show) return;
     const n = CT.getGroups().count;
-    els.groupPick.querySelectorAll('[data-gc]').forEach((b) => {
-      const on = Number(b.dataset.gc) === n;
-      b.classList.toggle('on', on);
-      b.setAttribute('aria-pressed', on ? 'true' : 'false');
-      b.disabled = S.status !== 'idle';
+    const bars = [];
+    if (els.groupPick) {
+      const showRace = S.mode === 'order' && isRaceTheme(S.theme);
+      els.groupPick.hidden = !showRace;
+      if (showRace) bars.push(els.groupPick);
+    }
+    if (els.groupPickW) {
+      const showWheel = S.mode === 'draw';
+      els.groupPickW.hidden = !showWheel;
+      if (showWheel) bars.push(els.groupPickW);
+    }
+    bars.forEach((bar) => {
+      bar.querySelectorAll('[data-gc]').forEach((b) => {
+        const on = Number(b.dataset.gc) === n;
+        b.classList.toggle('on', on);
+        b.setAttribute('aria-pressed', on ? 'true' : 'false');
+        b.disabled = S.status !== 'idle';
+      });
+      bar.classList.toggle('is-off', S.status !== 'idle');
     });
-    els.groupPick.classList.toggle('is-off', S.status !== 'idle');
+  }
+  function setGroupCount(n) {
+    if (S.status !== 'idle') return;
+    const g = CT.getGroups();
+    if (g.count === n) { CT.audio.tick(); return; }
+    g.count = n; CT.saveGroups(g); CT.audio.pop();
+    resetToIdle();
   }
   function setSay(txt) { els.say.textContent = txt; }
   function setRanks(html) { els.ranks.innerHTML = html; }
@@ -166,46 +215,20 @@
   function renderPickedUI() {
     if (S.mode !== 'person') return;
     const stus = students();
-    if (S.theme === 'wheel') {
-      const names = S.picked.filter((i) => i < stus.length).map((i) => `${i + 1} ${nameOf(i, stus)}`);
-      els.wheelPicked.innerHTML = S.exclude && names.length
-        ? `<span class="rk-empty">뽑힌 학생 ${names.length}명:</span>` + names.map((n) => `<span class="rk-chip">${CT.esc(n)}</span>`).join('') +
-          ` <button class="rk-chip" data-reset-picked style="border-color:#F3C0B8;color:#C24A3C">↺ 지명 초기화</button>`
-        : '';
-    } else if (S.status === 'idle') {
-      renderIdleRanks();
-    }
-  }
-  function renderIdleRanks() {
-    if (S.mode !== 'person' || !isRaceTheme(S.theme)) return;
-    const stus = students();
-    const cand = S.candidates || [];
-    if (!cand.length) { setRanks(''); return; }
-    const chips = cand.map((i) => `<span class="rk-chip">${i + 1} ${CT.esc(nameOf(i, stus))}</span>`).join('');
-    let html = `<span class="rk-empty">이번 경기 ${cand.length}명:</span>${chips}`;
-    if (S.exclude) {
-      const pickedNames = S.picked.filter((i) => i < stus.length).map((i) => `${i + 1} ${nameOf(i, stus)}`);
-      if (pickedNames.length) {
-        const shown = pickedNames.slice(0, 6);
-        html += ` <span class="rk-chip done-chip">뽑힘 ${pickedNames.length}명</span>` +
-          shown.map((n) => `<span class="rk-chip">${CT.esc(n)}</span>`).join('') +
-          (pickedNames.length > shown.length ? `<span class="rk-empty">외 ${pickedNames.length - shown.length}명</span>` : '') +
-          ` <button class="rk-chip" data-reset-picked style="border-color:#F3C0B8;color:#C24A3C">↺ 지명 초기화</button>`;
-      } else {
-        html += ` <span class="rk-empty">· 아직 뽑힌 학생 없음</span>`;
-      }
-    }
-    setRanks(html);
+    const names = S.picked.filter((i) => i < stus.length).map((i) => `${i + 1} ${nameOf(i, stus)}`);
+    els.wheelPicked.innerHTML = S.exclude && names.length
+      ? `<span class="rk-empty">뽑힌 학생 ${names.length}명:</span>` + names.map((n) => `<span class="rk-chip">${CT.esc(n)}</span>`).join('') +
+        ` <button class="rk-chip" data-reset-picked style="border-color:#F3C0B8;color:#C24A3C">↺ 지명 초기화</button>`
+      : '';
   }
   function resetPicked() {
     S.picked = []; savePrefs();
     CT.toast('지명한 학생을 모두 되돌렸어요');
-    if (S.theme === 'wheel' && S.mode === 'person') {
-      if (S.status === 'idle') { buildWheelItems(); applyWheelIdleView(); }
-      renderPickedUI();
-    } else if (S.mode === 'person' && isRaceTheme(S.theme)) {
-      if (S.status === 'idle') resetToIdle(); else renderPickedUI();
+    if (S.mode === 'person' && S.status === 'idle') {
+      buildWheelItems(); applyWheelIdleView();
+      if (els.wheelBadge) els.wheelBadge.textContent = badgeText();
     }
+    renderPickedUI();
   }
 
   /* ═════════ 달리기 (정면 · 위→아래 세로 레인) ═════════ */
@@ -213,34 +236,13 @@
     S.groups = CT.getGroups();
     const kind = themeKind();
     const base = { p: 0, prevP: 0, T: 0, profile: null, finished: false, finishPos: 0, el: null, lastDust: 0, sprH: 0, sprW: 0, cx: 0, feetY: 0, d: 0, coast: 0, coastMax: 0 };
-    if (S.mode === 'person') {
-      const stus = students(); const n = stus.length;
-      let pool = [];
-      for (let i = 0; i < n; i++) if (!(S.exclude && S.picked.includes(i))) pool.push(i);
-      if (!pool.length) {
-        S.picked = []; savePrefs(); pool = [...Array(n).keys()];
-        CT.toast('모두 뽑았어요! 지명 목록을 새로 시작할게요');
-      }
-      let cand;
-      if (pool.length > 8) cand = CT.shuffle(pool).slice(0, 6).sort((a, b) => a - b); // 많으면 후보 6명이 달려요
-      else cand = pool.slice().sort((a, b) => a - b);
-      S.candidates = cand;
-      const chars = pickChars(kind, cand.length);
-      S.racers = cand.map((sIdx, i) => {
-        const ch = charOf(chars[i]);
-        const label = nameOf(sIdx, stus);
-        const num = sIdx + 1;
-        return Object.assign({}, base, { gIdx: i, sIdx, num, label, name: label, tag: `${num} ${label}`, charId: ch.id, chName: ch.name, tc: ch.tc, tt: ch.tt });
-      });
-    } else {
-      S.candidates = null;
-      const count = S.groups.count;
-      const chars = pickChars(kind, count);
-      S.racers = [];
-      for (let i = 0; i < count; i++) {
-        const grp = S.groups.list[i]; const ch = charOf(chars[i]);
-        S.racers.push(Object.assign({}, base, { gIdx: i, num: i + 1, name: grp.name, tag: grp.name, charId: ch.id, chName: ch.name, tc: ch.tc, tt: ch.tt }));
-      }
+    S.candidates = null;
+    const count = S.groups.count;
+    const chars = pickChars(kind, count);
+    S.racers = [];
+    for (let i = 0; i < count; i++) {
+      const grp = S.groups.list[i]; const ch = charOf(chars[i]);
+      S.racers.push(Object.assign({}, base, { gIdx: i, num: i + 1, name: grp.name, tag: grp.name, charId: ch.id, chName: ch.name, tc: ch.tc, tt: ch.tt }));
     }
   }
 
@@ -248,7 +250,7 @@
     if (!els.runners) return;
     els.runners.innerHTML = S.racers.map((r, i) => {
       const ch = charOf(r.charId);
-      const tagTxt = S.mode === 'person' ? r.label : r.tag;
+      const tagTxt = r.tag;
       return `<div class="runner" data-g="${i}" style="--tc:${ch.tc};--tt:${ch.tt};--anim:.2s;z-index:${2 + i}">
         <div class="runner-inner">
           <div class="runner-tag" style="--tc:${ch.tc}">
@@ -264,7 +266,8 @@
               <div class="sprite"><img src="${ch.img}" alt="${CT.esc(ch.name)}" draggable="false"></div>
             </div>
           </div>
-          <div class="stumble-tag">주춤!</div>
+          <div class="runner-badge" aria-hidden="true"></div>
+          <div class="runner-pop" aria-hidden="true"><span>⚡ 대역전!</span></div>
         </div>
       </div>`;
     }).join('');
@@ -285,9 +288,11 @@
   }
 
   /* ───────── 100m 월드(배경 트랙) + 거리 표식 + 스크롤 카메라 ───────── */
+  /* ───────── 100m 월드(배경 트랙) + 거리 표식 + 스크롤 카메라 ───────── */
   function worldHtml(g) {
     const { ppm, dMin } = g;
     const y = (d) => ((d - dMin) * ppm).toFixed(1);
+    const isCar = S.theme === 'car';
     let h = `<div class="pk-wverge l"></div><div class="pk-wverge r"></div>`;
     /* 5m마다 가로 점선(10m마다 굵게) — 카메라와 함께 위로 흘러간다 */
     for (let d = DASH_EVERY; d < RACE_M; d += DASH_EVERY) {
@@ -295,30 +300,24 @@
     }
     /* 출발선 */
     h += `<div class="pk-wsline" style="top:${y(0)}px"></div>`;
-    /* 체커기 결승선 + 양옆 체커 깃발 */
-    const fh = Math.round(CT.clamp(ppm * 0.72, 14, 24));
+    /* 체커기 결승선 — 입체 광택 체커 리본 + 양옆 체커 깃발 */
+    const fh = Math.round(CT.clamp(ppm * 2.3, 28, 64));
     const finTop = ((RACE_M - dMin) * ppm - fh / 2).toFixed(1);
     h += `<div class="pk-wfflag l" style="top:${finTop}px"></div><div class="pk-wfflag r" style="top:${finTop}px"></div>`;
-    h += `<div class="pk-wfinish" style="top:${finTop}px;height:${fh}px;--fch:${(fh / 2).toFixed(1)}px"></div>`;
-    /* 양옆 연석·잔디 위 응원 깃발·콘·타이어·풀숲 (전부 스크롤되는 장식) */
-    const cols = ['#F26D5B', '#F6B23E', '#4F95E8', '#5FB86A', '#E87BA4', '#8B5CD6'];
-    for (let i = 0, d = 4; d <= 96; d += 13, i++) {
-      h += `<i class="pk-wdeco flag ${i % 2 ? 'r' : 'l'}" style="top:${y(d)}px;--c:${cols[i % cols.length]}"></i>`;
-    }
-    for (let i = 0, d = 11; d <= 95; d += 16, i++) {
-      h += `<i class="pk-wdeco cone ${i % 2 ? 'l' : 'r'}" style="top:${y(d)}px"></i>`;
-    }
-    if (S.theme === 'car') {
-      for (let i = 0, d = 9; d <= 96; d += 15, i++) {
-        h += `<i class="pk-wdeco tire ${i % 2 ? 'r' : 'l'}" style="top:${y(d)}px"></i>`;
-      }
-      h += `<i class="pk-wdeco tire l" style="top:${y(-7)}px"></i><i class="pk-wdeco cone r" style="top:${y(-4)}px"></i>`;
+    h += `<div class="pk-wfinish" style="top:${finTop}px;height:${fh}px"><i class="pk-wribbon"></i><i class="pk-wfinline"></i></div>`;
+    /* 양옆 풍경 — 월드와 함께 위로 흐른다 (일러스트 스프라이트) */
+    const deco = (cls, side, d, extra) => `<i class="pk-wdeco ${cls} ${side}" style="top:${y(d)}px${extra || ''}"></i>`;
+    if (isCar) {
+      const cols = ['#F26D5B', '#F6B23E', '#4F95E8', '#5FB86A', '#E87BA4', '#8B5CD6'];
+      [4, 20, 35, 49, 63, 77, 90].forEach((d, i) => { h += deco('banner', i % 2 ? 'r' : 'l', d); });
+      [11, 27, 44, 61, 78, 95].forEach((d, i) => { h += deco('tire', i % 2 ? 'l' : 'r', d); });
+      [7, 14, 24, 32, 41, 52, 59, 68, 74, 83, 88, 97, 2, -5, -9].forEach((d, i) => { h += deco('cone', i % 2 ? 'r' : 'l', d); });
+      [17, 40, 58, 71, 86, 93, -2].forEach((d, i) => { h += deco('flag', i % 2 ? 'r' : 'l', d, `;--c:${cols[i % cols.length]}`); });
     } else {
-      for (let i = 0, d = 2; d <= 98; d += 8, i++) {
-        h += `<i class="pk-wdeco tuft ${i % 2 ? 'r' : 'l'}" style="top:${y(d + (i % 3) * 1.2)}px"></i>`;
-        if (i % 3 === 1) h += `<i class="pk-wdeco flower ${i % 2 ? 'l' : 'r'}" style="top:${y(d + 4)}px;--fc:${cols[(i * 2) % cols.length]}"></i>`;
-      }
-      h += `<i class="pk-wdeco flag l" style="top:${y(-6)}px;--c:#5FB86A"></i><i class="pk-wdeco tuft r" style="top:${y(-8)}px"></i>`;
+      [6, 27, 48, 69, 90].forEach((d, i) => { h += deco('tree', i % 2 ? 'r' : 'l', d); });
+      [2, 15, 28, 41, 54, 67, 80, 93].forEach((d, i) => { h += deco('bush', i % 2 ? 'r' : 'l', d); });
+      [4, 10, 16, 22, 28, 34, 40, 46, 52, 58, 64, 70, 76, 82, 88, 94, 99].forEach((d, i) => { h += deco('flowers', i % 2 ? 'l' : 'r', d); });
+      [9, 25, 41, 57, 73, 89].forEach((d, i) => { h += deco('bunting', i % 2 ? 'r' : 'l', d); });
     }
     return h;
   }
@@ -362,7 +361,7 @@
     const n = S.racers.length;
     if (!n) { els.world.innerHTML = ''; els.rulerWorld.innerHTML = ''; return; }
     const rulerW = CT.clamp(Math.round(tw * 0.062), 34, 46);
-    const vergeW = CT.clamp(Math.round(tw * 0.034), 10, 40);
+    const vergeW = CT.clamp(Math.round(tw * 0.058), 18, 78);
     const lanesW = tw - rulerW, lanesH = th;
     els.track.classList.toggle('car', S.theme === 'car');
     els.track.style.setProperty('--rw', rulerW + 'px');
@@ -373,6 +372,7 @@
     const fs = CT.clamp(laneW * 0.15, 8.5, 13.5);
     els.runners.style.setProperty('--tag-fs', fs.toFixed(1) + 'px');
     els.runners.style.setProperty('--tag-max', Math.max(20, laneW - 6).toFixed(1) + 'px');
+    els.runners.style.setProperty('--lw', laneW.toFixed(2) + 'px');
     els.runners.classList.toggle('tight', laneW < 58);
     els.runners.classList.toggle('grp', S.mode !== 'person');
     const maxH = Math.min(lanesH * 0.21, 160);
@@ -385,6 +385,7 @@
       maxSprH = Math.max(maxSprH, r.sprH);
     });
     const tagH = fs * 1.95 + 8;
+    els.runners.style.setProperty('--tag-h', tagH.toFixed(1) + 'px');
     const startY = Math.max(maxSprH + tagH + 16, lanesH * 0.32);
     const ppm = lanesH / CAM_WIN;                      // 1m = 몇 px
     const camD0 = -(startY / ppm);                     // 출발선(0m)이 startY에 오는 카메라 위치
@@ -415,26 +416,16 @@
   }
 
   function renderRaceIdleUI() {
-    if (!isRaceTheme(S.theme)) return;
-    if (S.mode === 'person') {
-      const cand = S.candidates || [];
-      const total = students().length;
-      els.liveTxt.textContent = '누가 뽑힐까요?';
-      if (cand.length && cand.length < total) setSay(`📣 출발! 을 누르면 후보 ${cand.length}명이 달려요. 1등이 오늘의 발표자!`);
-      else if (cand.length) setSay(`📣 출발! 을 누르면 학생 ${cand.length}명이 모두 달려요. 1등이 오늘의 발표자!`);
-      else setSay('📣 출발! 을 누르면 레이스가 시작돼요!');
-      renderIdleRanks();
-    } else {
-      els.liveTxt.textContent = '출발을 기다리는 중!';
-      setSay('📣 모둠 수를 고르고 🏁 출발! 을 눌러요!');
-      setRanks(`<span class="rk-empty">${S.racers.length}개 모둠이 출발선에 섰어요 · 풍선 번호 = 모둠 번호</span>`);
-    }
+    els.liveTxt.textContent = '출발을 기다리는 중!';
+    setSay('📣 모둠 수를 고르고 🏁 출발! 을 눌러요!');
+    setRanks(`<span class="rk-empty">${S.racers.length}개 모둠이 출발선에 섰어요 · 풍선 번호 = 모둠 번호</span>`);
   }
 
   function applyThemeView() {
-    const race = isRaceTheme(S.theme);
+    const race = S.mode === 'order' && isRaceTheme(S.theme);
     els.raceArena.hidden = !race;
     els.wheelArena.hidden = race;
+    if (els.filter) els.filter.hidden = S.mode !== 'person';
     if (race) {
       els.arenaBadge.textContent = badgeText();
       els.live.hidden = false;
@@ -449,10 +440,15 @@
       els.excludeW.hidden = S.mode !== 'person';
       buildWheelItems();
       applyWheelIdleView();
-      setSay(S.mode === 'person' ? '📣 룰렛을 돌려 오늘의 발표자를 뽑아요!' : '📣 룰렛을 돌려 오늘의 발표 모둠을 뽑아요!');
-      setRanks(S.mode === 'person' ? '' : '<span class="rk-empty">룰렛을 돌리면 1개 모둠이 뽑혀요</span>');
+      if (S.mode === 'person') {
+        setSay(S.wheel.items.length ? '📣 룰렛을 돌려 오늘의 발표자를 뽑아요!' : '🙋 이 조건에 맞는 학생이 없어요 — 필터나 성별 설정을 확인해 주세요!');
+        setRanks('');
+      } else {
+        setSay('📣 룰렛을 돌려 오늘의 발표 모둠을 뽑아요!');
+        setRanks('<span class="rk-empty">룰렛을 돌리면 1개 모둠이 뽑혀요</span>');
+      }
     }
-    syncExcludeBtn(); syncGroupPick(); updateButtons();
+    syncExcludeBtn(); syncGroupPick(); syncTopButtons(); updateButtons();
   }
 
   /* ───────── 카운트다운 & 레이스 ───────── */
@@ -466,63 +462,242 @@
   }
   function hideCount() { els.countdown.hidden = true; els.countdown.innerHTML = ''; }
 
-  function buildProfile(T) {
-    const shapeR = Math.random();
-    let shapeF;
-    if (shapeR < 0.24) shapeF = (tau) => 1.10 - 0.17 * Math.min(1, tau / 0.75);
-    else if (shapeR < 0.50) shapeF = (tau) => 0.90 + 0.20 * Math.pow(tau, 1.15);
-    else if (shapeR < 0.72) shapeF = (tau) => 1 + 0.08 * Math.sin(tau * Math.PI);
-    else shapeF = () => 1;
-    const events = [];
-    const nBoost = CT.randInt(1, 2);
-    for (let i = 0; i < nBoost; i++) {
-      const a = CT.rand(0.05 * T, 0.60 * T);
-      events.push({ a, b: a + CT.rand(0.40, 0.72), amp: CT.rand(0.16, 0.42), kind: 'boost' });
+  /* __DRAMA_BEGIN__ */
+  var RACE_DRAMA = (function () {
+    const SCN = { A: 0.35, B: 0.35, C: 0.30 };
+
+    let forcedScenario = null;
+    function pickScenario(r) {
+      if (typeof FORCE_SCN !== 'undefined' && FORCE_SCN) return FORCE_SCN;
+      if (forcedScenario) return forcedScenario;
+      if (r < SCN.A) return 'A';
+      if (r < SCN.A + SCN.B) return 'B';
+      return 'C';
     }
-    const nStumble = Math.random() < 0.72 ? CT.randInt(1, 2) : 0;
-    for (let i = 0; i < nStumble; i++) {
-      const a = CT.rand(0.10 * T, 0.70 * T);
-      events.push({ a, b: a + CT.rand(0.35, 0.62), amp: CT.rand(0.12, 0.32), kind: 'stumble' });
+
+    /* Catmull-Rom(일반화 Hermite) 보간 — 부드러운 C1 곡선 */
+    function interpCurve(pts, t) {
+      const n = pts.length;
+      if (t <= pts[0][0]) return pts[0][1];
+      if (t >= pts[n - 1][0]) return pts[n - 1][1];
+      let i = 0;
+      while (i < n - 2 && t > pts[i + 1][0]) i++;
+      const p0 = pts[i], p1 = pts[i + 1];
+      const pPrev = i > 0 ? pts[i - 1] : null, pNext = i + 2 < n ? pts[i + 2] : null;
+      const dt = p1[0] - p0[0];
+      const m0 = pPrev ? (p1[1] - pPrev[1]) / (p1[0] - pPrev[0]) : (p1[1] - p0[1]) / dt;
+      const m1 = pNext ? (pNext[1] - p0[1]) / (pNext[0] - p0[0]) : (p1[1] - p0[1]) / dt;
+      const s = (t - p0[0]) / dt, s2 = s * s, s3 = s2 * s;
+      const h00 = 2 * s3 - 3 * s2 + 1, h10 = s3 - 2 * s2 + s, h01 = -2 * s3 + 3 * s2, h11 = s3 - s2;
+      return h00 * p0[1] + h10 * dt * m0 + h01 * p1[1] + h11 * dt * m1;
     }
-    const sprAmp = CT.rand(0.08, 0.30), sprStart = CT.rand(0.62, 0.80);
-    const dash = CT.rand(0.86, 1.20);
-    const w = (t) => {
-      const tau = t / T;
-      let v = shapeF(tau);
-      if (t < 0.55) v += (dash - 1) * 0.7;
-      for (const e of events) if (t >= e.a && t <= e.b) v += (e.kind === 'boost' ? e.amp : -e.amp);
-      if (tau > sprStart) v += sprAmp * ((tau - sprStart) / (1 - sprStart));
-      return Math.max(0.1, v);
-    };
-    const STEPS = 120; const cum = [0];
-    for (let i = 1; i <= STEPS; i++) cum.push(cum[i - 1] + w((i - 0.5) * T / STEPS));
-    const total = cum[STEPS];
-    return {
-      T,
-      pAt(t) {
-        if (t <= 0) return 0; if (t >= T) return 1;
-        const x = t / T * STEPS, i = Math.floor(x), f = x - i;
-        return (cum[i] + (cum[i + 1] - cum[i]) * f) / total;
+
+    /* 공용 전진 곡선 F(t): 스타트 대시 → 중반 완급 → 막판 가속 (6.9초에 100m) */
+    const VF_KEYS = [[0, 16.2], [0.5, 15.5], [1.0, 14.9], [1.8, 14.5], [2.6, 14.5], [3.4, 14.3], [4.2, 14.4], [5.0, 14.9], [5.6, 15.3], [6.2, 15.6], [6.9, 15.4], [7.5, 15.0], [8.6, 14.8], [9.0, 14.8]];
+    const F_TBL_DT = 0.01, F_TBL = [0];
+    (function () {
+      for (let i = 1; i * F_TBL_DT <= 9.0001; i++) F_TBL.push(F_TBL[i - 1] + interpCurve(VF_KEYS, (i - 0.5) * F_TBL_DT) * F_TBL_DT);
+      const ref = F_TBL[Math.round(6.9 / F_TBL_DT)];
+      const k = 100 / ref;
+      for (let i = 0; i < F_TBL.length; i++) F_TBL[i] *= k;
+    })();
+    function FAt(t) {
+      if (t <= 0) return 0;
+      const x = t / F_TBL_DT, i = Math.floor(x);
+      if (i >= F_TBL.length - 1) return F_TBL[F_TBL.length - 1] + (t - (F_TBL.length - 1) * F_TBL_DT) * 14.8;
+      return F_TBL[i] + (F_TBL[i + 1] - F_TBL[i]) * (x - i);
+    }
+
+    /* ───── 시나리오별 '선두와의 간격(m)' 곡선 [t, gap] — gap=0 이면 선두, 두 곡선이 교차하는 순간이 역전! ───── */
+    const GAPS = {
+      /* A. 🔥 대역전 드라마형 — 초반 2~3명 혼전, 중반 대혼전, 막판 다크호스 대역전 + 반전의 반전 */
+      A: {
+        W:  [[0,0.2],[0.4,1.0],[0.9,1.8],[1.5,2.5],[2.2,3.2],[3.0,3.6],[3.8,3.9],[4.6,4.0],[5.05,3.95],[5.35,3.35],[5.6,2.55],[5.85,1.6],[6.0,1.0],[6.1,0.25],[6.2,0.0],[6.34,0.0],[6.44,0.22],[6.52,0.4],[6.6,0.26],[6.68,0.04],[6.76,0.0],[6.94,0.0],[7.25,0.3],[8.6,0.4]],
+        R2: [[0,0.7],[0.4,1.3],[0.9,1.7],[1.5,1.85],[2.0,1.5],[2.3,0.9],[2.45,0.22],[2.6,0.0],[2.95,0.0],[3.15,0.1],[3.25,0.3],[3.5,0.5],[3.75,0.62],[3.95,0.3],[4.1,0.0],[4.45,0.0],[4.62,0.2],[4.72,0.36],[4.95,0.45],[5.15,0.2],[5.3,0.0],[5.8,0.0],[6.0,0.06],[6.1,0.25],[6.26,0.42],[6.4,0.34],[6.46,0.06],[6.52,0.0],[6.6,0.0],[6.66,0.18],[6.72,0.34],[6.9,0.55],[7.0,0.62],[8.6,0.9]],
+        R3: [[0,0.35],[0.4,0.6],[0.8,0.72],[1.0,0.62],[1.1,0.25],[1.25,0.0],[1.55,0.0],[1.72,0.2],[1.9,0.75],[2.3,1.15],[2.75,1.1],[3.05,0.75],[3.3,0.26],[3.45,0.0],[3.75,0.0],[3.93,0.3],[4.2,0.62],[4.5,0.82],[4.68,0.4],[4.78,0.04],[4.95,0.0],[5.08,0.16],[5.2,0.32],[5.45,0.58],[5.75,0.68],[6.05,0.5],[6.4,0.38],[6.75,0.5],[7.0,0.68],[7.3,1.0],[8.6,1.4]],
+        P:  [[0,0.0],[0.3,0.0],[0.7,0.0],[0.95,0.08],[1.06,0.34],[1.3,0.68],[1.55,0.72],[1.72,0.42],[1.8,0.04],[1.95,0.0],[2.3,0.0],[2.45,0.2],[2.7,0.62],[3.1,1.15],[3.6,1.75],[4.2,2.3],[5.0,2.7],[5.8,2.9],[6.8,3.0],[7.35,3.1],[8.6,3.4]]
       },
-      stateAt(t) {
-        let boost = false, stumble = false;
-        for (const e of events) if (t >= e.a && t <= e.b) { if (e.kind === 'boost') boost = true; else stumble = true; }
-        const tau = t / T; let v = shapeF(tau);
-        if (t < 0.55) v += (dash - 1) * 0.7;
-        if (tau > sprStart) v += sprAmp * ((tau - sprStart) / (1 - sprStart));
-        if (stumble) v *= 0.5; else if (boost) v *= 1.4;
-        return { boost, stumble, factor: Math.max(0.15, v) };
+      /* B. ⚡ 엎치락뒤치락 접전형 — 선두가 4~6회 바뀌고 결승선에서 초박빙 포토 피니시 */
+      B: {
+        W:  [[0,0.7],[0.4,0.95],[0.8,1.05],[1.2,1.1],[1.6,0.95],[1.95,0.62],[2.15,0.3],[2.25,0.06],[2.35,0.0],[2.9,0.0],[3.02,0.15],[3.12,0.32],[3.45,0.42],[3.8,0.36],[4.0,0.16],[4.1,0.02],[4.2,0.0],[4.85,0.0],[4.98,0.14],[5.08,0.28],[5.4,0.34],[5.9,0.36],[6.2,0.42],[6.36,0.3],[6.46,0.1],[6.55,0.0],[6.72,0.0],[6.95,0.0],[8.6,0.0]],
+        R2: [[0,0.75],[0.4,1.0],[0.8,1.1],[1.2,1.0],[1.8,0.85],[2.3,0.72],[2.8,0.5],[3.0,0.24],[3.1,0.06],[3.2,0.0],[3.8,0.0],[3.98,0.16],[4.08,0.3],[4.4,0.36],[4.85,0.3],[4.98,0.12],[5.1,0.0],[5.5,0.0],[6.0,0.0],[6.3,0.08],[6.42,0.26],[6.55,0.42],[6.9,0.55],[7.05,0.6],[8.6,0.95]],
+        R3: [[0,0.5],[0.4,0.62],[0.8,0.58],[1.0,0.32],[1.08,0.06],[1.2,0.0],[1.7,0.0],[2.1,0.25],[2.3,0.5],[2.8,0.62],[3.3,0.55],[3.9,0.42],[4.5,0.38],[5.0,0.42],[5.5,0.5],[6.0,0.58],[6.4,0.62],[6.9,0.72],[7.25,0.95],[8.6,1.4]],
+        P:  [[0,0.0],[0.4,0.0],[0.8,0.0],[1.0,0.05],[1.1,0.3],[1.4,0.65],[1.8,0.9],[2.2,1.05],[2.8,1.3],[3.5,1.8],[4.2,2.3],[5.0,2.6],[6.0,2.85],[6.9,3.0],[7.6,3.1],[8.6,3.3]]
+      },
+      /* C. 👑 끝까지 1등 유지형 (와이어 투 와이어) — 초반 치고 나간 선두가 추격을 뿌리치고 그대로 1등 골인 */
+      C: {
+        W:  [[0,0.0],[0.25,0.0],[0.45,0.0],[0.6,0.0],[0.8,0.0],[1.5,0.0],[2.2,0.0],[2.9,0.0],[3.6,0.0],[4.3,0.0],[5.0,0.0],[5.5,0.0],[6.0,0.0],[6.4,0.0],[6.9,0.0],[7.3,0.0],[8.6,0.0]],
+        R2: [[0,0.5],[0.35,0.55],[0.7,0.62],[1.2,0.7],[2.0,0.72],[2.8,0.55],[3.4,0.42],[4.0,0.45],[4.8,0.42],[5.05,0.5],[5.5,0.62],[6.0,0.6],[6.5,0.5],[6.9,0.42],[7.1,0.42],[8.6,0.78]],
+        R3: [[0,0.45],[0.3,0.55],[0.65,0.8],[1.0,0.9],[1.8,0.95],[2.6,0.8],[3.0,0.45],[3.3,0.26],[3.6,0.3],[4.2,0.5],[4.8,0.55],[5.3,0.62],[5.9,0.68],[6.5,0.72],[7.05,0.75],[7.5,0.95],[8.6,1.4]],
+        P:  [[0,0.0],[0.2,0.0],[0.4,0.0],[0.55,0.05],[0.68,0.28],[0.9,0.6],[1.4,1.0],[2.1,1.5],[2.9,1.9],[3.8,2.2],[4.8,2.4],[5.8,2.5],[6.8,2.6],[7.5,2.8],[8.6,3.1]]
       }
     };
-  }
+    /* B 변형 4회용 (W가 4.05초 이후 선두 유지, R2가 바짝 추격) */
+    GAPS.B4 = {
+      W: GAPS.B.W.slice(0, 16).concat([[4.85,0.0],[4.98,0.0],[5.08,0.0],[5.4,0.0],[5.9,0.0],[6.2,0.0],[6.4,0.0],[6.6,0.0],[6.9,0.0],[8.6,0.0]]),
+      R2: [[0,0.75],[0.4,1.0],[0.8,1.1],[1.2,1.0],[1.8,0.85],[2.3,0.72],[2.8,0.5],[3.0,0.24],[3.1,0.06],[3.2,0.0],[3.8,0.0],[3.98,0.16],[4.08,0.3],[4.4,0.36],[4.85,0.36],[4.98,0.38],[5.1,0.36],[5.5,0.36],[6.0,0.42],[6.3,0.5],[6.42,0.5],[6.55,0.5],[6.9,0.5],[7.05,0.52],[8.6,0.85]],
+      R3: GAPS.B.R3, P: GAPS.B.P
+    };
+    /* B 변형 5회용 (P가 선두 없이 뒤에서 시작) */
+    GAPS.B5 = {
+      W: GAPS.B.W, R2: GAPS.B.R2,
+      R3: [[0,0.05],[0.25,0.18],[0.5,0.4],[0.8,0.55],[1.0,0.32],[1.08,0.06],[1.2,0.0],[1.7,0.0],[2.1,0.25],[2.3,0.5],[2.8,0.62],[3.3,0.55],[3.9,0.42],[4.5,0.38],[5.0,0.42],[5.5,0.5],[6.0,0.58],[6.4,0.62],[6.9,0.72],[7.25,0.95],[8.6,1.4]],
+      P: [[0,0.82],[0.4,0.88],[0.8,0.98],[1.0,0.9],[1.2,0.82],[1.5,0.86],[1.8,0.92],[2.2,1.05],[2.8,1.3],[3.5,1.8],[4.2,2.3],[5.0,2.6],[6.0,2.85],[6.9,3.0],[7.6,3.1],[8.6,3.3]]
+    };
+    /* C: 초반 스타터가 아주 잠깐(0.6초) 앞서다가 우승자에게 자리를 내주는 변형 (선두 교체 1회) */
+    GAPS.C1 = {
+      W: [[0,0.34],[0.25,0.34],[0.45,0.18],[0.58,0.03],[0.7,0.0],[1.5,0.0],[2.2,0.0],[2.9,0.0],[3.6,0.0],[4.3,0.0],[5.0,0.0],[5.5,0.0],[6.0,0.0],[6.4,0.0],[6.9,0.0],[7.3,0.0],[8.6,0.0]],
+      R2: GAPS.C.R2, R3: GAPS.C.R3,
+      P: [[0,0.0],[0.2,0.0],[0.4,0.0],[0.55,0.07],[0.68,0.3],[0.9,0.62],[1.4,1.0],[2.1,1.5],[2.9,1.9],[3.8,2.2],[4.8,2.4],[5.8,2.5],[6.8,2.6],[7.5,2.8],[8.6,3.1]]
+    };
+
+    function fillerGap(fi, rnd) {
+      const start = 1.25 + fi * 0.55 + rnd(-0.12, 0.12);
+      const wob = () => rnd(-0.25, 0.25);
+      return [[0, start * 0.5],[0.5, start * 0.8],[1.2, start + wob()],[2.0, start + 0.35 + wob()],[3.0, start + 0.7 + wob()],[4.0, start + 1.0 + wob()],[5.0, start + 1.25 + wob()],[6.0, start + 1.5 + wob()],[7.0, start + 1.75 + wob()],[8.0, start + 2.0 + wob()],[8.6, start + 2.1]];
+    }
+
+    const EVENTS = {
+      A: {
+        W:  [{ a: 5.05, b: 8.6, kind: 'sprint' }],
+        R2: [{ a: 2.14, b: 2.98, kind: 'chase' }, { a: 5.02, b: 5.5, kind: 'chase' }, { a: 6.14, b: 6.72, kind: 'sprint' }],
+        R3: [{ a: 0.86, b: 1.5, kind: 'start' }, { a: 1.72, b: 2.02, kind: 'stumble' }, { a: 2.7, b: 3.45, kind: 'chase' }, { a: 3.9, b: 4.48, kind: 'hide' }, { a: 4.58, b: 4.95, kind: 'chase' }, { a: 5.58, b: 7.35, kind: 'sprint' }],
+        P:  [{ a: 0, b: 0.82, kind: 'start' }, { a: 1.02, b: 1.32, kind: 'stumble' }]
+      },
+      B: {
+        W:  [{ a: 2.12, b: 2.95, kind: 'chase' }, { a: 4.02, b: 4.82, kind: 'chase' }, { a: 6.34, b: 7.2, kind: 'sprint' }],
+        R2: [{ a: 2.98, b: 3.8, kind: 'chase' }, { a: 4.94, b: 5.7, kind: 'chase' }, { a: 6.38, b: 7.25, kind: 'sprint' }],
+        R3: [{ a: 1.02, b: 1.78, kind: 'start' }, { a: 2.72, b: 3.3, kind: 'hide' }, { a: 5.9, b: 7.25, kind: 'sprint' }],
+        P:  [{ a: 0, b: 0.75, kind: 'start' }, { a: 1.02, b: 1.38, kind: 'stumble' }]
+      },
+      B5: {
+        W:  [{ a: 2.12, b: 2.95, kind: 'chase' }, { a: 4.02, b: 4.82, kind: 'chase' }, { a: 6.34, b: 7.2, kind: 'sprint' }],
+        R2: [{ a: 2.98, b: 3.8, kind: 'chase' }, { a: 4.94, b: 5.7, kind: 'chase' }, { a: 6.38, b: 7.25, kind: 'sprint' }],
+        R3: [{ a: 0, b: 1.78, kind: 'start' }, { a: 2.72, b: 3.3, kind: 'hide' }, { a: 5.9, b: 7.25, kind: 'sprint' }],
+        P:  [{ a: 1.02, b: 1.38, kind: 'stumble' }]
+      },
+      B4: {
+        W:  [{ a: 2.12, b: 2.95, kind: 'chase' }, { a: 4.02, b: 4.82, kind: 'chase' }, { a: 5.9, b: 7.2, kind: 'sprint' }],
+        R2: [{ a: 2.98, b: 3.8, kind: 'chase' }, { a: 4.94, b: 5.7, kind: 'chase' }, { a: 6.0, b: 7.25, kind: 'sprint' }],
+        R3: [{ a: 1.02, b: 1.78, kind: 'start' }, { a: 2.72, b: 3.3, kind: 'hide' }, { a: 5.9, b: 7.25, kind: 'sprint' }],
+        P:  [{ a: 0, b: 0.75, kind: 'start' }, { a: 1.02, b: 1.38, kind: 'stumble' }]
+      },
+      C: {
+        W:  [{ a: 0, b: 0.9, kind: 'start' }, { a: 6.2, b: 7.4, kind: 'sprint' }],
+        R2: [{ a: 5.05, b: 7.4, kind: 'sprint' }],
+        R3: [{ a: 2.6, b: 3.45, kind: 'chase' }, { a: 5.6, b: 7.5, kind: 'sprint' }],
+        P:  [{ a: 0, b: 0.5, kind: 'start' }]
+      },
+      C1: {
+        W:  [{ a: 0.55, b: 1.3, kind: 'start' }, { a: 6.2, b: 7.4, kind: 'sprint' }],
+        R2: [{ a: 5.05, b: 7.4, kind: 'sprint' }],
+        R3: [{ a: 2.6, b: 3.45, kind: 'chase' }, { a: 5.6, b: 7.5, kind: 'sprint' }],
+        P:  [{ a: 0, b: 0.55, kind: 'start' }]
+      }
+    };
+
+    /* 프로필: D(t) = k·(F(t) − gap(t)) — 100m에 먼저 닿는 순간이 결승 시각 T (자동 산출) */
+    function buildProfile(gaps, ev, k) {
+      const gAt = (t) => Math.max(0, interpCurve(gaps, t));
+      const dAt = (t) => Math.max(0, k * (FAt(t) - gAt(t)));
+      /* 0.002초 간격 표로 결승 시각 T와 p(t)를 구한다 */
+      const DT = 0.002, MAXT = 8.6, tbl = [0];
+      let T = MAXT;
+      for (let i = 1; i * DT <= MAXT + 1e-9; i++) {
+        const d = dAt(i * DT);
+        const prev = tbl[i - 1];
+        tbl.push(Math.max(prev, d));            // 단조 보장
+        if (T === MAXT && d >= 100) T = i * DT;
+      }
+      const rawT = dAt(T);
+      const pAt = (t) => {
+        if (t <= 0) return 0; if (t >= T) return 1;
+        const v = dAt(t) / 100;
+        return v < 0 ? 0 : (v > 1 ? 1 : v);
+      };
+      const T_ = T;
+      const stateAt = (t) => {
+        let boost = false, sprint = false, stumble = false, badge = '', bcls = '';
+        for (const e of ev) {
+          if (t < e.a || t > e.b) continue;
+          if (e.kind === 'start') { boost = true; if (!bcls || bcls === 'start') { badge = '⚡ 스타트 부스트'; bcls = 'start'; } }
+          else if (e.kind === 'chase') { boost = true; if (!bcls || bcls === 'start' || bcls === 'chase') { badge = '🚀 추격 부스터!'; bcls = 'chase'; } }
+          else if (e.kind === 'stumble') { stumble = true; if (bcls !== 'sprint') { badge = '💨 주춤!'; bcls = 'stumble'; } }
+          else if (e.kind === 'hide') { stumble = true; if (bcls !== 'sprint') { badge = '💦 숨 고르기'; bcls = 'hide'; } }
+          else if (e.kind === 'sprint') { sprint = true; badge = '🔥 막판 스퍼트!!'; bcls = 'sprint'; }
+        }
+        const h = 0.02;
+        const t0 = Math.max(0, t - h), t1 = Math.min(T_, t + h);
+        const slope = (pAt(t1) - pAt(t0)) / Math.max(0.001, t1 - t0);
+        return { boost, sprint, stumble, badge, bcls, factor: Math.max(0.15, slope * T_) };
+      };
+      const events = ev.map((e) => ({ a: e.a, b: e.b, kind: e.kind }));
+      return { T, gaps, events, pAt, stateAt };
+    }
+
+    /* 역할 순서(목표 순위) — W 1위, R2 2위, R3 3위, P 4위, F4.. 그 뒤 */
+    const ROLE_ORDER = ['W', 'R2', 'R3', 'P', 'F4', 'F5', 'F6', 'F7'];
+
+    function makeProfiles(n, rng) {
+      const rnd = rng || Math.random;
+      const rand = (a, b) => a + rnd() * (b - a);
+      const shuffle = (arr) => { for (let i = arr.length - 1; i > 0; i--) { const j = Math.floor(rnd() * (i + 1)); [arr[i], arr[j]] = [arr[j], arr[i]]; } return arr; };
+      const scenario = pickScenario(rnd());
+      let gset = GAPS[scenario], evset = EVENTS[scenario], variant = scenario;
+      if (scenario === 'B') {
+        const r = rnd();
+        if (r < 0.5) { variant = 'B'; }
+        else if (r < 0.8) { variant = 'B5'; gset = GAPS.B5; evset = EVENTS.B5; }
+        else { variant = 'B4'; gset = GAPS.B4; evset = EVENTS.B4; }
+      } else if (scenario === 'C') {
+        const r = rnd();
+        if (variant === 'C' && r < 0.5) { variant = 'C1'; gset = GAPS.C1; evset = EVENTS.C1; }
+      }
+      const roles = ROLE_ORDER.slice(0, n);
+      const roleOf = shuffle(roles.slice());          // 레이서 idx → 역할 (완전 무작위)
+      const jit = rand(-0.05, 0.05);                  // 역전 시각 지터
+      const stretch = rand(0.985, 1.02);
+      const k = rand(0.994, 1.013);                   // 전체 속도 지터 → 우승 기록 6.82~6.95초
+      const tailF = { R2: rand(1.0, 1.95) };
+      const g3extra = rand(0.62, 1.22);               // 2·3위 사이 간격(m) → 0.04~0.09초
+      const profs = new Array(n);
+      for (let ri = 0; ri < n; ri++) {
+        const role = roleOf[ri];
+        let gaps, ev;
+        if (role[0] === 'F') {
+          gaps = fillerGap(Number(role.slice(1)) - 4, rand);
+          ev = [];
+        } else {
+          gaps = gset[role].map((p) => {
+            const amp = p[1] <= 0.01 ? 0 : rand(-0.04, 0.04) * Math.min(1, p[1] / 0.5);
+            const tt = p[0] === 0 ? 0 : Math.max(0.01, p[0] * stretch + (p[0] > 0.3 && p[0] < 8.4 ? jit : 0));
+            let g = Math.max(0, p[1] + amp);
+            if (tailF[role] && p[0] >= 6.5 && g > 0.02) g *= tailF[role];
+            return [tt, g];
+          });
+          if (role === 'R3') {
+            /* 3위는 2위보다 결승선에서 g3extra만큼 더 뒤에 → 2·3위 차이 0.04~0.09초 */
+            const g2 = Math.max(0, interpCurve(gset.R2, 6.88)) * tailF.R2;
+            const g3 = Math.max(0, interpCurve(gaps, 6.88));
+            const delta = Math.max(0.05, g2 + g3extra - g3);
+            gaps = gaps.map((p) => p[0] >= 6.35 ? [p[0], p[1] + delta * (p[0] >= 6.8 ? 1 : (p[0] - 6.35) / 0.45)] : p);
+          }
+          ev = (evset[role] || []).map((e) => ({ a: e.a + jit * 0.6, b: e.b + jit * 0.6, kind: e.kind }));
+        }
+        profs[ri] = buildProfile(gaps, ev, k);
+        profs[ri].role = role; profs[ri].scenario = scenario; profs[ri].variant = variant;
+      }
+      return { scenario, variant, profiles: profs, roles: roleOf };
+    }
+    return { makeProfiles, buildProfile, pickScenario, GAPS, EVENTS, interpCurve, FAt };
+  })();
+  /* __DRAMA_END__ */
+
+  /* 선택된 시나리오의 프로파일 배열 (역할 랜덤 배정) */
   function makeProfiles(n) {
-    /* 100m 결승: 1위 ~6.1–6.4초, 차이는 0.06–0.13초씩 — 8명도 0.5초 안팎 간격으로 잇달아 결승선을 밟는다 */
-    const ts = []; let t = CT.rand(6.1, 6.4);
-    for (let i = 0; i < n; i++) { ts.push(t); t += CT.rand(0.06, 0.13); }
-    const slots = CT.shuffle([...Array(n).keys()]);
-    const profs = [];
-    slots.forEach((ri, k) => { profs[ri] = buildProfile(ts[k]); });
-    return profs;
+    const out = RACE_DRAMA.makeProfiles(n);
+    S.scenario = out.scenario; S.variant = out.variant; S.roles = out.roles;
+    return out.profiles;
   }
 
   async function startRace() {
@@ -610,18 +785,33 @@
     S.parts = alive;
   }
 
+  function flashOvertake(leader, now) {
+    els.live.classList.remove('overtake');
+    void els.live.offsetWidth;
+    els.live.classList.add('overtake');
+    els.liveTxt.textContent = `🔥 역전! ${leader.tag} 1위!`;
+    S.liveFlashUntil = now + 1350;
+    clearTimeout(S.overtakeTimer);
+    S.overtakeTimer = setTimeout(() => { els.live.classList.remove('overtake'); }, 1350);
+  }
+
   function runRace(token) {
     S.profiles = makeProfiles(S.racers.length);
     S.racers.forEach((r, i) => {
       r.profile = S.profiles[i]; r.T = r.profile.T; r.finished = false; r.finishPos = 0; r.p = 0; r.prevP = 0; r.lastDust = 0; r.d = 0; r.coast = 0; r.coastMax = 0;
+      r.badgeKey = null; r.popUntil = 0;
       r.phase = CT.rand(0, 3);
       if (!r.el) return;
       r.el.classList.add('running');
-      r.el.classList.remove('finished', 'win', 'boosting', 'slow', 'fast', 'leader');
+      r.el.classList.remove('finished', 'win', 'boosting', 'slow', 'fast', 'sprinting', 'leader', 'pop');
       const bn = r.el.querySelector('.runner-bounce'); if (bn) bn.style.transform = '';
       const ln = r.el.querySelector('.runner-lean'); if (ln) ln.style.transform = '';
+      const bd = r.el.querySelector('.runner-badge'); if (bd) { bd.className = 'runner-badge'; bd.textContent = ''; }
     });
     S.status = 'running'; S.order = []; S.finishCount = 0; S.liveKey = ''; S.leaderIdx = -1; S.raceT = 0;
+    S.lastWhooshT = -9; S.liveFlashUntil = 0;
+    els.live.classList.remove('overtake');
+    clearTimeout(S.overtakeTimer);
     S.boostLvl = 0; S.finView = false; els.track.classList.remove('fin-view');
     resetFx(); updateButtons();
     const start = performance.now(); let last = start;
@@ -646,32 +836,52 @@
           r.finished = true; r.finishPos = ++S.finishCount;
           r.coastMax = r.finishPos === 1 ? 2.4 : 1.8;
           if (r.el) {
-            r.el.classList.remove('running', 'boosting', 'slow', 'fast');
+            r.el.classList.remove('running', 'boosting', 'slow', 'fast', 'sprinting', 'pop');
+            r.popUntil = 0;
             r.el.classList.add('finished');
             const bn0 = r.el.querySelector('.runner-bounce'); if (bn0) bn0.style.transform = '';
             const ln0 = r.el.querySelector('.runner-lean'); if (ln0) ln0.style.transform = '';
+            const bd0 = r.el.querySelector('.runner-badge'); if (bd0) { bd0.className = 'runner-badge'; bd0.textContent = ''; }
+            r.badgeKey = '';
           }
           S.order.push(r);
           if (r.finishPos === 1) onFirstFinish(r);
         }
         r.coast = r.finished ? r.coastMax * (1 - Math.exp(-(t - r.T) * 4.2)) : 0;
         r.d = r.p * RACE_M + r.coast;
-        if (r.el && !r.finished) {
-          r.phase += dt * (5.2 + Math.min(7.5, st.factor * 4.6));
-          const cyc = r.phase;
-          const bounceAmp = 2.3 + Math.min(8.5, st.factor * 4);
-          r.lift = Math.abs(Math.sin(cyc)) * bounceAmp;
-          const sq = Math.sin(cyc * 2) * Math.min(1.3, st.factor);
-          r.sy = 1 + 0.055 * sq; r.sx = 1 - 0.042 * sq;
-          r.tilt = Math.sin(cyc * 0.5) * (2.4 + Math.min(6, st.factor * 2.8));
-          const bn = r.el.querySelector('.runner-bounce');
-          if (bn) bn.style.transform = `translate3d(0, ${(-r.lift).toFixed(1)}px, 0) scale(${r.sx.toFixed(3)}, ${r.sy.toFixed(3)})`;
-          const ln = r.el.querySelector('.runner-lean');
-          if (ln) ln.style.transform = `rotate(${r.tilt.toFixed(1)}deg)`;
-          r.el.style.setProperty('--anim', CT.clamp(0.34 - st.factor * 0.05, 0.12, 0.34).toFixed(3) + 's');
-          r.el.classList.toggle('fast', st.factor > 1.05);
-          r.el.classList.toggle('boosting', st.boost && t > 0.2);
-          r.el.classList.toggle('slow', st.stumble);
+        if (r.el) {
+          if (r.popUntil && now > r.popUntil) { r.popUntil = 0; r.el.classList.remove('pop'); }
+          if (!r.finished) {
+            r.phase += dt * (5.2 + Math.min(7.5, st.factor * 4.6));
+            const cyc = r.phase;
+            const bounceAmp = 2.3 + Math.min(8.5, st.factor * 4);
+            r.lift = Math.abs(Math.sin(cyc)) * bounceAmp;
+            const sq = Math.sin(cyc * 2) * Math.min(1.3, st.factor);
+            r.sy = 1 + 0.055 * sq; r.sx = 1 - 0.042 * sq;
+            r.tilt = Math.sin(cyc * 0.5) * (2.4 + Math.min(6, st.factor * 2.8));
+            const bn = r.el.querySelector('.runner-bounce');
+            if (bn) bn.style.transform = `translate3d(0, ${(-r.lift).toFixed(1)}px, 0) scale(${r.sx.toFixed(3)}, ${r.sy.toFixed(3)})`;
+            const ln = r.el.querySelector('.runner-lean');
+            if (ln) ln.style.transform = `rotate(${r.tilt.toFixed(1)}deg)`;
+            r.el.style.setProperty('--anim', CT.clamp(0.34 - st.factor * 0.05, 0.12, 0.34).toFixed(3) + 's');
+            r.el.classList.toggle('fast', st.factor > 1.05);
+            r.el.classList.toggle('boosting', !!st.boost && t > 0.2);
+            r.el.classList.toggle('sprinting', !!st.sprint);
+            r.el.classList.toggle('slow', !!st.stumble);
+            const bd = r.el.querySelector('.runner-badge');
+            if (bd) {
+              const bkey = (st.badge || '') + '|' + (st.bcls || '');
+              if (r.badgeKey !== bkey) {
+                r.badgeKey = bkey;
+                bd.className = 'runner-badge';
+                if (st.badge) {
+                  bd.textContent = st.badge;
+                  void bd.offsetWidth;
+                  bd.className = 'runner-badge on b-' + st.bcls;
+                } else bd.textContent = '';
+              }
+            }
+          }
         }
         ranked.push(r);
       });
@@ -685,8 +895,8 @@
       /* 막판 결승선 뷰에 들어서면 결승선 반짝임 */
       const nearFin = S.camD >= g.camFin - 0.12;
       if (nearFin !== S.finView) { S.finView = nearFin; els.track.classList.toggle('fin-view', nearFin); }
-      /* 부스터! 스퍼트! — 달리는 선수 중 부스트가 터지면 카메라 스피드 라인을 살짝 올린다 */
-      const turbo = ranked.some((r) => !r.finished && r.st && r.st.boost);
+      /* 부스터! 스퍼트! — 달리는 선수 중 부스트·스퍼트가 터지면 카메라 스피드 라인을 살짝 올린다 */
+      const turbo = ranked.some((r) => !r.finished && r.st && (r.st.boost || r.st.sprint));
       S.boostLvl += ((turbo ? 1 : 0) - S.boostLvl) * (1 - Math.exp(-dt * 7));
       if (els.speedFx) els.speedFx.style.opacity = (S.boostLvl * 0.9).toFixed(2);
       S.racers.forEach((r) => {
@@ -694,22 +904,32 @@
         const feetY = screenY(r.d);
         placeRunner(r, feetY);
         r.speed = Math.abs(feetY - prevFeet) / dt;
-        if (r.el && !r.finished && t > 0.05 && now - r.lastDust > (r.st.boost ? 42 : 78)) {
+        if (r.el && !r.finished && t > 0.05 && now - r.lastDust > ((r.st.boost || r.st.sprint) ? 42 : 78)) {
           r.lastDust = now; emitDust(r, g.tr.env, r.speed);
-          if (r.st.boost) emitSparks(r);
+          if (r.st.boost || r.st.sprint) emitSparks(r);
         }
       });
       const leader = sorted[0];
       const li = leader ? leader.gIdx : -1;
+      const key = sorted.map((r) => r.gIdx).join(',');
       if (li !== S.leaderIdx) {
+        const hadLeader = S.leaderIdx >= 0;
         S.leaderIdx = li;
         S.racers.forEach((r) => { if (r.el) r.el.classList.toggle('leader', r.gIdx === li); });
+        /* 역전 발생! — LIVE 전광판 팝 + 짧은 ‘휙!’ 소리 + 막판이면 ⚡ 대역전 말풍선 */
+        if (hadLeader && leader && !leader.finished && t > 0.2) {
+          S.liveKey = key;
+          flashOvertake(leader, now);
+          if (t - S.lastWhooshT > 0.22) { S.lastWhooshT = t; CT.audio.overtake(); }
+          setSay(S.mode === 'person' ? `🔥 역전! ${leader.tag} 학생이 1등으로 치고 나왔어요!` : `🔥 역전! ${leader.tag}가 1등으로 치고 나왔어요!`);
+          setRanks(sorted.slice(0, 4).map((r, k) => rankChip(k + 1, r.tag, k === 0 ? 'r1' : '')).join(''));
+          if ((leader.d >= 68 || t >= 4.9) && leader.el) { leader.el.classList.add('pop'); leader.popUntil = now + 1000; }
+        }
       }
-      const key = sorted.map((r) => r.gIdx).join(',');
       if (key !== S.liveKey && t > 0.12) {
         S.liveKey = key;
         const top = sorted[0];
-        els.liveTxt.textContent = `1위 ${top.tag}!`;
+        if (!(S.liveFlashUntil && now < S.liveFlashUntil)) els.liveTxt.textContent = `1위 ${top.tag}!`;
         setSay(S.mode === 'person' ? `📣 ${top.tag} 학생이 1등으로 질주 중!` : `📣 ${top.tag}가 1등으로 질주 중! 다 같이 응원해요!`);
         setRanks(sorted.slice(0, 4).map((r, k) => rankChip(k + 1, r.tag, k === 0 ? 'r1' : '')).join(''));
       }
@@ -792,9 +1012,12 @@
   function finishRace(token) {
     if (token !== S.token) return;
     S.status = 'done'; hideCount(); updateButtons();
+    els.live.classList.remove('overtake');
+    clearTimeout(S.overtakeTimer); S.liveFlashUntil = 0;
     S.racers.forEach((r) => {
       if (!r.el) return;
-      r.el.classList.remove('leader', 'boosting', 'fast', 'slow');
+      r.el.classList.remove('leader', 'boosting', 'fast', 'slow', 'sprinting', 'pop');
+      r.popUntil = 0;
       if (r.finished) {
         const bn = r.el.querySelector('.runner-bounce'); if (bn) bn.style.transform = '';
         const ln = r.el.querySelector('.runner-lean'); if (ln) ln.style.transform = '';
@@ -866,15 +1089,17 @@
       const bx = (RIM * Math.cos(a)).toFixed(2), by = (RIM * Math.sin(a)).toFixed(2);
       html += `<circle class="wh-bulb" style="--i:${k}" cx="${bx}" cy="${by}" r="3.1" fill="#FFF8E2" stroke="#C99B52" stroke-width="1"/>`;
     }
-    const fs = n <= 6 ? 24 : n <= 8 ? 21 : n <= 12 ? 16 : n <= 20 ? 12.8 : n <= 28 ? 10.4 : 8.8;
+    const fs = n <= 6 ? 30 : n <= 8 ? 26 : n <= 12 ? 20 : n <= 20 ? 15.5 : n <= 28 ? 12.5 : 10.5;
     const radial = n > 12;
     items.forEach((it, k) => {
-      const mid = -90 + k * seg;
+      /* 조각 k의 중심 각도 = -90° + k·seg. 라벨의 기준점(0, -r)은 이미 -90° 방향이므로 rotate(k·seg) */
       const label = it.label.length > 7 ? it.label.slice(0, 7) : it.label;
       if (radial) {
-        html += `<g transform="rotate(${mid})"><text x="0" y="${(-R * 0.64).toFixed(1)}" text-anchor="middle" dominant-baseline="middle" font-size="${fs}" font-weight="700" fill="#4A3524" transform="rotate(90)" font-family="MapoHanareum, sans-serif">${CT.esc(label)}</text></g>`;
+        const ang = ((k * seg) % 360 + 360) % 360;
+        const flip = (ang > 90 && ang < 270) ? -90 : 90; // 아래쪽 조각 글자는 뒤집어 읽기 편하게
+        html += `<g transform="rotate(${k * seg})"><text x="0" y="${(-R * 0.62).toFixed(1)}" text-anchor="middle" dominant-baseline="middle" font-size="${fs}" font-weight="700" fill="#4A3524" transform="rotate(${flip})" font-family="MapoHanareum, sans-serif">${CT.esc(label)}</text></g>`;
       } else {
-        html += `<g transform="rotate(${mid})"><text x="0" y="${(-R * 0.62).toFixed(1)}" text-anchor="middle" dominant-baseline="middle" font-size="${fs}" font-weight="700" fill="#4A3524" font-family="MapoHanareum, sans-serif">${CT.esc(label)}</text></g>`;
+        html += `<g transform="rotate(${k * seg})"><text x="0" y="${(-R * 0.6).toFixed(1)}" text-anchor="middle" dominant-baseline="middle" font-size="${fs}" font-weight="700" fill="#4A3524" font-family="MapoHanareum, sans-serif">${CT.esc(label)}</text></g>`;
       }
     });
     /* 가운데 둥근 버튼 자리(HTML 버튼이 위에 올라감) */
@@ -885,11 +1110,7 @@
   function wheelItemsForMode() {
     if (S.mode === 'person') {
       const stus = students();
-      const out = [];
-      for (let i = 0; i < stus.length; i++) {
-        if (!(S.exclude && S.picked.includes(i))) out.push({ label: CT.studentLabel(i, stus[i]), color: STUDENT_COLORS[i % STUDENT_COLORS.length], idx: i });
-      }
-      return out;
+      return personalPool().map((i) => ({ label: CT.studentLabel(i, stus[i]), color: STUDENT_COLORS[i % STUDENT_COLORS.length], idx: i }));
     }
     const g = CT.getGroups();
     return g.list.slice(0, g.count).map((grp, i) => ({ label: grp.name, color: WHEEL_COLORS[i % WHEEL_COLORS.length], idx: i }));
@@ -902,7 +1123,8 @@
     if (S.mode === 'person') { buildWheelItems(); applyWheelIdleView(); }
   }
   function applyWheelIdleView() {
-    const base = S.mode === 'person' ? '누가 뽑힐까요?' : '룰렛을 돌려 모둠을 뽑아요!';
+    let base = S.mode === 'person' ? '누가 뽑힐까요?' : '룰렛을 돌려 모둠을 뽑아요!';
+    if (S.mode === 'person' && !S.wheel.items.length) base = '조건에 맞는 학생이 없어요';
     if (S.status === 'idle') { els.wheelNow.textContent = base; els.wheelLiveTxt.textContent = base; }
     renderPickedUI();
   }
@@ -996,8 +1218,14 @@
     CT.audio.unlock();
     let items = wheelItemsForMode();
     if (!items.length) {
-      S.picked = []; savePrefs(); buildWheelItems(); items = S.wheel.items;
-      CT.toast('모두 뽑았어요! 지명 목록을 새로 시작할게요'); renderPickedUI();
+      if (!personalPool(true).length) {
+        CT.toast(S.filter === 'M' || S.filter === 'F' ? '성별이 정해진 학생이 없어요 — ⚙️ 설정에서 남/여를 정해 주세요' : '이 조건에 맞는 학생이 없어요');
+        return;
+      }
+      S.picked = []; savePrefs();
+      CT.toast('모두 뽑았어요! 지명 목록을 새로 시작할게요');
+      els.wheelBadge.textContent = badgeText();
+      buildWheelItems(); items = S.wheel.items; renderPickedUI();
     }
     S.wheel.items = items; buildWheelSVG(items);
     const token = ++S.token;
@@ -1084,8 +1312,18 @@
     els.wheelNow.textContent = '';
     els.wheelPicked.innerHTML = '';
     S.status = 'idle'; S.order = []; S.winner = null; S.liveKey = ''; S.leaderIdx = -1; S.parts = [];
-    S.boostLvl = 0; S.finView = false; els.track.classList.remove('fin-view'); if (els.speedFx) els.speedFx.style.opacity = '0';
+    S.boostLvl = 0; S.finView = false; S.liveFlashUntil = 0; S.lastWhooshT = -9; els.track.classList.remove('fin-view'); if (els.speedFx) els.speedFx.style.opacity = '0';
+    clearTimeout(S.overtakeTimer); els.live.classList.remove('overtake');
+    if (els.runners) els.runners.querySelectorAll('.runner').forEach((el) => el.classList.remove('leader', 'pop', 'sprinting', 'boosting', 'slow', 'fast', 'finished', 'win'));
     applyThemeView();
+  }
+
+  function setFilter(f) {
+    if (S.status !== 'idle' || !['all', 'M', 'F', 'odd', 'even'].includes(f) || f === S.filter) return;
+    S.filter = f; savePrefs(); syncFilterBtns(); CT.audio.tick();
+    els.wheelBadge.textContent = badgeText();
+    buildWheelItems(); applyWheelIdleView();
+    setSay(S.wheel.items.length ? `📣 ${S.mode === 'person' ? FILTER_LABEL[S.filter] + ' ' + S.wheel.items.length + '명' : ''} 룰렛이 준비됐어요!` : '🙋 이 조건에 맞는 학생이 없어요 — 필터나 성별 설정을 확인해 주세요!');
   }
 
   function switchSetting(kind, val) {
@@ -1093,18 +1331,12 @@
     if (kind === 'theme' && val === S.theme) return;
     S.token++; cancelAnimationFrame(S.raf);
     if (kind === 'mode') {
-      if (S.mode === 'person') S.personTheme = S.theme;
       if (S.mode === 'order' && isRaceTheme(S.theme)) S.orderTheme = S.theme;
       S.mode = val;
-      if (val === 'draw') S.theme = 'wheel';
-      else if (val === 'order') S.theme = S.orderTheme || 'race';
-      else S.theme = S.personTheme || 'race';
+      S.theme = val === 'order' ? (S.orderTheme || 'race') : 'wheel';
     } else {
-      if (S.mode === 'order' && val === 'wheel') return;
-      if (S.mode === 'draw') return;
-      S.theme = val;
-      if (S.mode === 'person') S.personTheme = val;
-      if (S.mode === 'order' && isRaceTheme(val)) S.orderTheme = val;
+      if (S.mode !== 'order' || !isRaceTheme(val)) return;
+      S.theme = val; S.orderTheme = val;
     }
     savePrefs(); syncTopButtons();
     resetToIdle();
@@ -1114,6 +1346,10 @@
   function bind() {
     els.modes.addEventListener('click', (e) => { const b = e.target.closest('[data-pmode]'); if (b) switchSetting('mode', b.dataset.pmode); });
     els.themes.addEventListener('click', (e) => { const b = e.target.closest('[data-ptheme]'); if (b) switchSetting('theme', b.dataset.ptheme); });
+    if (els.filter) els.filter.addEventListener('click', (e) => {
+      const b = e.target.closest('[data-pfilter]'); if (!b) return;
+      setFilter(b.dataset.pfilter);
+    });
     els.sound.addEventListener('click', () => CT.audio.setEnabled(!CT.audio.enabled));
     els.go.addEventListener('click', () => {
       if (S.status !== 'idle') return;
@@ -1123,41 +1359,40 @@
     els.again.addEventListener('click', () => { CT.audio.tick(); resetToIdle(); });
     [els.exclude, els.excludeW].forEach((b) => b && b.addEventListener('click', () => {
       S.exclude = !S.exclude; savePrefs(); syncExcludeBtn(); CT.audio.tick();
-      if (isRaceTheme(S.theme)) {
-        if (S.status === 'idle') resetToIdle(); else renderPickedUI();
-      } else {
-        if (S.mode === 'person' && S.status === 'idle') { buildWheelItems(); applyWheelIdleView(); }
-        renderPickedUI();
+      if (S.mode === 'person' && S.status === 'idle') {
+        els.wheelBadge.textContent = badgeText();
+        buildWheelItems(); applyWheelIdleView();
       }
+      renderPickedUI(); syncExcludeBtn(); updateButtons();
     }));
     els.ranks.addEventListener('click', (e) => { if (e.target.closest('[data-reset-picked]')) resetPicked(); });
     els.wheelPicked.addEventListener('click', (e) => { if (e.target.closest('[data-reset-picked]')) resetPicked(); });
-    els.groupPick.addEventListener('click', (e) => {
-      const b = e.target.closest('[data-gc]'); if (!b || S.status !== 'idle') return;
-      const n = Number(b.dataset.gc); const g = CT.getGroups();
-      if (g.count === n) { CT.audio.tick(); return; }
-      g.count = n; CT.saveGroups(g); CT.audio.pop();
-      resetToIdle();
+    [els.groupPick, els.groupPickW].forEach((bar) => {
+      if (!bar) return;
+      bar.addEventListener('click', (e) => {
+        const b = e.target.closest('[data-gc]'); if (!b || S.status !== 'idle') return;
+        setGroupCount(Number(b.dataset.gc));
+      });
     });
     if (window.ResizeObserver) {
       let raf = 0;
       new ResizeObserver(() => {
         cancelAnimationFrame(raf);
-        raf = requestAnimationFrame(() => { if (isRaceTheme(S.theme)) layoutRace(); if (!els.result.hidden) sizePodium(); });
+        raf = requestAnimationFrame(() => { if (S.mode === 'order' && isRaceTheme(S.theme)) layoutRace(); if (!els.result.hidden) sizePodium(); });
       }).observe(els.raceArena);
     }
     window.addEventListener('resize', CT.debounce(() => {
-      if (isRaceTheme(S.theme)) layoutRace();
+      if (S.mode === 'order' && isRaceTheme(S.theme)) layoutRace();
       if (!els.result.hidden) sizePodium();
     }, 100));
   }
 
   function init() {
     els = {
-      modes: $('#pkModes'), themes: $('#pkThemes'), themeTag: $('#pkThemeTag'), sound: $('#pkSound'), stage: $('#pkStage'),
+      modes: $('#pkModes'), filter: $('#pkFilter'), themes: $('#pkThemes'), themeTag: $('#pkThemeTag'), sound: $('#pkSound'), stage: $('#pkStage'),
       raceArena: $('#pkRaceArena'), wheelArena: $('#pkWheelArena'), arenaTop: $('#pkArenaTop'), arenaBadge: $('#pkArenaBadge'), wheelBadge: $('#pkWheelBadge'),
       exclude: $('#pkExclude'), excludeW: $('#pkExcludeW'), live: $('#pkLive'), liveTxt: $('#pkLiveTxt'), wheelLiveTxt: $('#pkWheelLiveTxt'),
-      groupPick: $('#pkGroupPick'), track: $('#pkTrack'), lanes: $('#pkLanes'), runners: $('#pkRunners'), world: $('#pkWorld'), rulerWorld: $('#pkRulerWorld'), ruler: $('#pkRuler'), speedFx: $('#pkSpeedFx'),
+      groupPick: $('#pkGroupPick'), groupPickW: $('#pkGroupPickW'), track: $('#pkTrack'), lanes: $('#pkLanes'), runners: $('#pkRunners'), world: $('#pkWorld'), rulerWorld: $('#pkRulerWorld'), ruler: $('#pkRuler'), speedFx: $('#pkSpeedFx'),
       raceFx: $('#pkRaceFx'), countdown: $('#pkCountdown'), fx: $('#pkFx'), fxW: $('#pkFxW'),
       result: $('#pkResult'), resultW: $('#pkResultW'), say: $('#pkSay'), ranks: $('#pkRanks'), go: $('#pkGo'), again: $('#pkAgain'),
       wheelWrap: $('#wheelWrap'), wheelSvg: $('#wheelSvg'), wheelPointer: $('#wheelPointer'), wheelHub: $('#wheelHubBtn'), wheelNow: $('#wheelNow'), wheelPicked: $('#wheelPicked')
@@ -1170,7 +1405,7 @@
 
   CT.picker = {
     init,
-    onShow: () => { if (isRaceTheme(S.theme)) layoutRace(); },
+    onShow: () => { if (S.mode === 'order' && isRaceTheme(S.theme)) layoutRace(); },
     onRosterChange: () => {
       const n = students().length; S.picked = S.picked.filter((i) => i < n && i >= 0); savePrefs();
       if (S.status === 'idle') resetToIdle();

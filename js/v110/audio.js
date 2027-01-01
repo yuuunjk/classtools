@@ -110,6 +110,22 @@
       noise({ t: 0.32, v: 0.18, freq: 5000, q: 0.6, type: 'highpass', delay: 1.22 });
       noise({ t: 0.16, v: 0.14, freq: 3200, q: 0.5, type: 'highpass', delay: 1.5 });
     },
+    overtake() {
+      // 짧은 ‘휙!’ — 역전 순간 (소리 ON일 때만, 너무 크지 않게)
+      if (!enabled) return; const c = ac(); if (!c) return;
+      try {
+        const t0 = c.currentTime, len = Math.floor(c.sampleRate * 0.16);
+        const buf = c.createBuffer(1, len, c.sampleRate); const d = buf.getChannelData(0);
+        for (let i = 0; i < len; i++) { const k = i / len; d[i] = (Math.random() * 2 - 1) * Math.pow(1 - k, 1.7) * (1 - Math.pow(1 - k, 7)); }
+        const src = c.createBufferSource(); src.buffer = buf;
+        const flt = c.createBiquadFilter(); flt.type = 'bandpass'; flt.Q.value = 1.1;
+        flt.frequency.setValueAtTime(650, t0); flt.frequency.exponentialRampToValueAtTime(2800, t0 + 0.11);
+        const g = c.createGain(); g.gain.setValueAtTime(0.0001, t0);
+        g.gain.exponentialRampToValueAtTime(0.085, t0 + 0.03); g.gain.exponentialRampToValueAtTime(0.0001, t0 + 0.16);
+        src.connect(flt); flt.connect(g); g.connect(c.destination); src.start(t0);
+        tone({ f: 620, f2: 1240, t: 0.1, type: 'triangle', v: 0.05 });
+      } catch (e) {}
+    },
     wheelResolve() {
       tone({ f: 740, f2: 1110, t: 0.14, type: 'triangle', v: 0.16 });
       tone({ f: 1110, t: 0.22, type: 'sine', v: 0.14, delay: 0.12 });

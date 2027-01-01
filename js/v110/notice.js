@@ -2,12 +2,22 @@
 (function () {
   const CT = window.CT;
   const $ = CT.$;
-  const SCALES = [0.75, 0.85, 1, 1.15, 1.3, 1.5];
+  const SCALES = [0.75, 0.85, 1, 1.15, 1.3, 1.5];   // (구 % 설정 호환용)
+  const FONT_SIZES = [22, 26, 30, 34, 38, 44, 50, 56, 64, 72];
   const COLORS = ['white', 'yellow', 'pink', 'mint'];
+  function defaultFontPx() {
+    const w = window.innerWidth || 1368;
+    return w <= 700 ? 24 : (w <= 1039 ? 34 : 38);
+  }
+  function snapFont(px) {
+    let best = FONT_SIZES[0], bd = 1e9;
+    FONT_SIZES.forEach((v) => { const d = Math.abs(v - px); if (d < bd) { bd = d; best = v; } });
+    return best;
+  }
 
   const S = {
     dateKey: CT.todayKey(),
-    scaleIdx: 2,
+    fontPx: defaultFontPx(),
     numbering: true,
     color: 'white',
     active: -1,
@@ -19,12 +29,13 @@
   (function loadPrefs() {
     const p = CT.store.get('ct_notice_prefs_v1', null);
     if (p) {
-      if (Number.isInteger(p.scaleIdx)) S.scaleIdx = CT.clamp(p.scaleIdx, 0, SCALES.length - 1);
+      if (Number.isFinite(Number(p.fontPx))) S.fontPx = snapFont(CT.clamp(Number(p.fontPx), 16, 96));
+      else if (Number.isInteger(p.scaleIdx)) S.fontPx = snapFont(defaultFontPx() * SCALES[CT.clamp(p.scaleIdx, 0, SCALES.length - 1)]); // 구 % 설정 → px 변환
       if (typeof p.numbering === 'boolean') S.numbering = p.numbering;
       if (COLORS.includes(p.color)) S.color = p.color;
     }
   })();
-  function savePrefs() { CT.store.set('ct_notice_prefs_v1', { scaleIdx: S.scaleIdx, numbering: S.numbering, color: S.color }); }
+  function savePrefs() { CT.store.set('ct_notice_prefs_v1', { fontPx: S.fontPx, numbering: S.numbering, color: S.color }); }
   const saveDataSoon = CT.debounce(saveData, 250);
   function saveData() {
     S.data[S.dateKey] = { lines: S.lines };
@@ -43,20 +54,13 @@
 
   function renderDate() {
     els.date.textContent = todayLabel();
-    const isToday = S.dateKey === CT.todayKey();
-    els.todayChip.hidden = !isToday;
-    els.todayBtn.hidden = isToday;
   }
 
   function renderLines(focusIdx, caret) {
-    const ph0 = '여기에 오늘 알림장을 분필로 써 보세요…';
     els.lines.innerHTML = S.lines.map((l, i) => `
-      <div class="nt-line ${l.check ? 'checked' : ''} ${S.numbering ? '' : 'no-num'}" data-i="${i}" data-color="${l.color}">
+      <div class="nt-line ${S.numbering ? '' : 'no-num'}" data-i="${i}" data-color="${l.color}">
         <span class="nt-line-num">${i + 1}.</span>
-        <button class="nt-check" type="button" title="체크/완료 표시" aria-label="체크 표시" aria-pressed="${l.check ? 'true' : 'false'}">
-          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 13 Q 8 16.5 11 19.5 Q 14.5 11 20.5 4.5" fill="none" stroke="#93E2BA" stroke-width="3.6" stroke-linecap="round" stroke-linejoin="round"/></svg>
-        </button>
-        <div class="nt-text" contenteditable="plaintext-only" spellcheck="false" data-ph="${i === 0 ? ph0 : '다음 알림…'}">${CT.esc(l.text)}</div>
+        <div class="nt-text" contenteditable="plaintext-only" spellcheck="false">${CT.esc(l.text)}</div>
         <button class="nt-line-del" type="button" title="이 줄 지우기" aria-label="이 줄 지우기">✕</button>
       </div>`).join('');
     if (focusIdx != null && focusIdx >= 0) {
@@ -80,8 +84,8 @@
     els.colors.querySelectorAll('button').forEach((b) => b.classList.toggle('on', b.dataset.ncolor === S.color));
   }
   function syncScaleUI() {
-    els.panel.style.setProperty('--nts', SCALES[S.scaleIdx]);
-    els.fontVal.textContent = Math.round(SCALES[S.scaleIdx] * 100) + '%';
+    els.panel.style.setProperty('--ntfsz', S.fontPx + 'px');
+    els.fontVal.textContent = S.fontPx + 'px';
   }
   function syncNumUI() {
     els.numToggle.textContent = S.numbering ? '1. 번호 ON' : '1. 번호 OFF';
@@ -173,15 +177,6 @@
 
   function bindLines() {
     els.lines.addEventListener('click', (e) => {
-      const chk = e.target.closest('.nt-check');
-      if (chk) {
-        const lineEl = chk.closest('.nt-line'); const i = Number(lineEl.dataset.i);
-        S.lines[i].check = !S.lines[i].check;
-        lineEl.classList.toggle('checked', S.lines[i].check);
-        chk.setAttribute('aria-pressed', S.lines[i].check ? 'true' : 'false');
-        CT.audio.tick(); saveDataSoon();
-        return;
-      }
       const del = e.target.closest('.nt-line-del');
       if (del) {
         const lineEl = del.closest('.nt-line'); const i = Number(lineEl.dataset.i);
@@ -259,24 +254,28 @@
 
   function init() {
     els = {
-      panel: $('#tab-notice'), lines: $('#ntLines'), date: $('#ntDate'), todayChip: $('#ntTodayChip'), todayBtn: $('#ntToday'),
-      prev: $('#ntPrev'), next: $('#ntNext'), colors: $('#ntColors'), fontDown: $('#ntFontDown'), fontUp: $('#ntFontUp'),
+      panel: $('#tab-notice'), lines: $('#ntLines'), date: $('#ntDate'),
+      colors: $('#ntColors'), fontDown: $('#ntFontDown'), fontUp: $('#ntFontUp'),
       fontVal: $('#ntFontVal'), numToggle: $('#ntNumToggle'), copy: $('#ntCopy'), full: $('#ntFull'), reset: $('#ntReset'),
       add: $('#ntAdd'), exit: $('#ntExit')
     };
     loadDate(); syncColorUI(); syncScaleUI(); syncNumUI(); renderDate(); renderLines(); bindLines();
 
-    els.prev.addEventListener('click', () => { CT.audio.tick(); shiftDate(-1); });
-    els.next.addEventListener('click', () => { CT.audio.tick(); shiftDate(1); });
-    els.todayBtn.addEventListener('click', () => { S.dateKey = CT.todayKey(); loadDate(); renderDate(); renderLines(); });
-    els.todayChip.addEventListener('click', () => { S.dateKey = CT.todayKey(); loadDate(); renderDate(); renderLines(); });
     els.colors.addEventListener('click', (e) => {
       const b = e.target.closest('[data-ncolor]'); if (!b) return;
       CT.audio.tick(); setActiveColor(b.dataset.ncolor);
       if (S.active >= 0) { const el = activeEl(); if (el) el.focus(); }
     });
-    els.fontDown.addEventListener('click', () => { S.scaleIdx = CT.clamp(S.scaleIdx - 1, 0, SCALES.length - 1); syncScaleUI(); savePrefs(); CT.audio.tick(); });
-    els.fontUp.addEventListener('click', () => { S.scaleIdx = CT.clamp(S.scaleIdx + 1, 0, SCALES.length - 1); syncScaleUI(); savePrefs(); CT.audio.tick(); });
+    els.fontDown.addEventListener('click', () => {
+      const i = FONT_SIZES.indexOf(snapFont(S.fontPx));
+      S.fontPx = FONT_SIZES[Math.max(0, i - 1)];
+      syncScaleUI(); savePrefs(); CT.audio.tick();
+    });
+    els.fontUp.addEventListener('click', () => {
+      const i = FONT_SIZES.indexOf(snapFont(S.fontPx));
+      S.fontPx = FONT_SIZES[Math.min(FONT_SIZES.length - 1, i + 1)];
+      syncScaleUI(); savePrefs(); CT.audio.tick();
+    });
     els.numToggle.addEventListener('click', () => {
       S.numbering = !S.numbering; syncNumUI(); savePrefs(); CT.audio.tick();
       els.lines.querySelectorAll('.nt-line').forEach((el) => el.classList.toggle('no-num', !S.numbering));
@@ -304,7 +303,7 @@
 
   CT.notice = {
     init,
-    onShow: () => { renderDate(); },
+    onShow: () => { renderDate(); syncScaleUI(); },
     get copyText() { return lastCopy; },
     setDate: (key) => { S.dateKey = key; loadDate(); renderDate(); renderLines(); }
   };

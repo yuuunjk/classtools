@@ -17,7 +17,7 @@
   CT.pad2 = (n) => String(n).padStart(2, '0');
   CT.WEEK_FULL = ['일요일', '월요일', '화요일', '수요일', '목요일', '금요일', '토요일'];
   CT.WEEK_SHORT = ['일', '월', '화', '수', '목', '금', '토'];
-  CT.fmtNoticeDate = (d) => `${CT.pad2(d.getMonth() + 1)}월 ${CT.pad2(d.getDate())}일 (${CT.WEEK_FULL[d.getDay()]})`;
+  CT.fmtNoticeDate = (d) => `${d.getMonth() + 1}월 ${d.getDate()}일 (${CT.WEEK_FULL[d.getDay()]})`;
   CT.fmtHeaderDate = (d) => `${d.getMonth() + 1}월 ${d.getDate()}일 (${CT.WEEK_SHORT[d.getDay()]})`;
   CT.dateKey = (d) => `${d.getFullYear()}-${CT.pad2(d.getMonth() + 1)}-${CT.pad2(d.getDate())}`;
   CT.parseDateKey = (key) => { const p = String(key).split('-').map(Number); return new Date(p[0], p[1] - 1, p[2]); };
@@ -32,17 +32,36 @@
   CT.debounce = (fn, ms) => { let t; return function (...a) { clearTimeout(t); t = setTimeout(() => fn.apply(this, a), ms); }; };
   CT.uid = () => Math.random().toString(36).slice(2, 9);
 
-  /* 기본 가상 학생 명단 (실제 인물 정보 아님) */
+  /* 기본 가상 학생 명단 (실제 인물 정보 아님) — 남 12 · 여 12 */
   CT.DEFAULT_STUDENTS = ['민준', '서연', '지호', '하은', '도윤', '채원', '예준', '수아', '건우', '유나', '시우', '지아',
     '준서', '하린', '연우', '소울', '도현', '예린', '우진', '나윤', '현우', '서아', '지민', '하율'];
+  CT.DEFAULT_GENDERS = ['M', 'F', 'M', 'F', 'M', 'F', 'M', 'F', 'M', 'F', 'M', 'F',
+    'M', 'F', 'M', 'F', 'M', 'F', 'M', 'F', 'M', 'F', 'M', 'F'];
 
   CT.getStudents = function () {
     const saved = CT.store.get('ct_students_v1', null);
     if (Array.isArray(saved) && saved.length) return saved.map((n) => String(n == null ? '' : n));
     return CT.DEFAULT_STUDENTS.slice();
   };
-  CT.setStudents = function (list) {
+  /* 성별('M' 남 / 'F' 여 / null 미정) — 명단과 같은 순서 */
+  CT.getGenders = function () {
+    const stus = CT.getStudents();
+    const saved = CT.store.get('ct_genders_v1', null);
+    if (Array.isArray(saved)) return stus.map((_, i) => (saved[i] === 'M' || saved[i] === 'F') ? saved[i] : null);
+    const def = CT.DEFAULT_STUDENTS;
+    const same = stus.length === def.length && stus.every((n, i) => n === def[i]);
+    return same ? CT.DEFAULT_GENDERS.slice() : stus.map(() => null);
+  };
+  CT.setGenders = function (list) {
+    CT.store.set('ct_genders_v1', (list || []).map((g) => (g === 'M' || g === 'F') ? g : null));
+  };
+  CT.setStudents = function (list, genders) {
     CT.store.set('ct_students_v1', list);
+    if (Array.isArray(genders)) CT.setGenders(list.map((_, i) => genders[i]));
+    else {
+      const cur = CT.getGenders();
+      CT.setGenders(list.map((_, i) => cur[i] || null));
+    }
     if (CT.checklist) CT.checklist.onRosterChange();
     if (CT.picker) CT.picker.onRosterChange();
   };

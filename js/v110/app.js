@@ -3,7 +3,7 @@
   const CT = window.CT;
   const $ = CT.$;
   const $$ = CT.$$;
-  const TABS = ['timer', 'check', 'board', 'notice', 'pick', 'clean'];
+  const TABS = ['timer', 'clock', 'check', 'board', 'notice', 'pick', 'clean'];
   const app = { tab: 'timer' };
 
   function show(tab) {
@@ -13,6 +13,8 @@
     $$('.rail-item, .bn-item').forEach((b) => b.classList.toggle('on', b.dataset.tab === tab));
     // 각 모듈에 화면 표시 알림
     if (tab === 'timer' && CT.timer) CT.timer.onShow();
+    if (tab === 'clock' && CT.timer) CT.timer.onShowClock();
+    if (tab !== 'clock' && CT.timer) CT.timer.onHideClock();
     if (tab === 'check' && CT.checklist) CT.checklist.onShow();
     if (tab === 'board' && CT.board) CT.board.onShow();
     if (tab === 'notice' && CT.notice) CT.notice.onShow();
