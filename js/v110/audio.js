@@ -57,6 +57,12 @@
     unlock() { if (enabled) ac(); },
     pop() { tone({ f: 720, f2: 1080, t: 0.09, type: 'triangle', v: 0.12 }); },
     tick() { tone({ f: 980, t: 0.035, type: 'square', v: 0.05 }); },
+    wheelTick() {
+      // 룰렛 포인터가 조각 경계를 넘을 때 ‘딸깍!’ — 짧고 맑은 나무·금속 소리
+      tone({ f: 1180, t: 0.03, type: 'triangle', v: 0.075 });
+      tone({ f: 1560, t: 0.016, type: 'square', v: 0.022 });
+      noise({ t: 0.022, v: 0.05, freq: 3200, q: 1.4, type: 'bandpass' });
+    },
     drum() { noise({ t: 0.16, v: 0.22, freq: 220, q: 1.2 }); tone({ f: 180, f2: 70, t: 0.16, type: 'sine', v: 0.22 }); },
     countBeep() { tone({ f: 520, t: 0.13, type: 'square', v: 0.12 }); },
     goGun() {

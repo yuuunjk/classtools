@@ -11,9 +11,9 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
 <meta name="apple-mobile-web-app-title" content="교실 도구">
 <link rel="manifest" href="manifest.json">
-<link rel="icon" href="icons/icon-192.png?v=101" sizes="192x192" type="image/png">
-<link rel="apple-touch-icon" href="icons/apple-touch-icon.png?v=101">
-<link rel="stylesheet" href="css/style-v101.css">
+<link rel="icon" href="icons/icon-192.png?v=110" sizes="192x192" type="image/png">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png?v=110">
+<link rel="stylesheet" href="css/style-v110.css">
 </head>
 <body>
 <div class="app" id="app">
@@ -287,10 +287,12 @@
           <div class="pk-bar bar-card">
             <div class="seg pk-modes" id="pkModes">
               <button data-pmode="person">🙋 개인 뽑기</button>
-              <button data-pmode="group" class="on">👥 모둠 뽑기·순서</button>
+              <button data-pmode="draw">👥 모둠 뽑기</button>
+              <button data-pmode="order" class="on">🔢 모둠 순서</button>
             </div>
             <div class="pk-theme-wrap">
               <span class="pk-theme-lbl">테마</span>
+              <span class="pk-theme-tag" id="pkThemeTag" hidden>🎡 모둠 룰렛</span>
               <div class="seg pk-themes" id="pkThemes">
                 <button data-ptheme="race" class="on">🐾 동물 달리기</button>
                 <button data-ptheme="car">🏎️ 레이싱</button>
@@ -301,26 +303,33 @@
           </div>
 
           <div class="pk-stage" id="pkStage">
-            <!-- 달리기 아레나 -->
+            <!-- 달리기 아레나 — 위→아래 세로 평행 레인 -->
             <div class="pk-arena pk-arena-race" id="pkRaceArena">
-              <div class="pk-arena-top">
-                <span class="pk-arena-badge" id="pkArenaBadge">🏁 6개 모둠 · 달리기</span>
+              <div class="pk-arena-top" id="pkArenaTop">
+                <span class="pk-arena-badge" id="pkArenaBadge">🐾 모둠 순서 · 6개 모둠</span>
                 <button class="pk-toggle" id="pkExclude" hidden>이미 뽑힌 학생 제외 <b>OFF</b></button>
                 <div class="pk-live" id="pkLive">
                   <span class="live-dot"></span><span class="live-lbl">LIVE</span><span class="live-sep">│</span><span class="live-txt" id="pkLiveTxt">출발을 기다리는 중!</span>
                 </div>
               </div>
-              <div class="pk-lanes" id="pkLanes">
-                <canvas class="pk-race-fx" id="pkRaceFx"></canvas>
+              <div class="pk-gpick" id="pkGroupPick" hidden aria-label="모둠 수">
+                <span class="gp-lbl">모둠 수</span>
+                <button type="button" data-gc="2">2</button>
+                <button type="button" data-gc="3">3</button>
+                <button type="button" data-gc="4">4</button>
+                <button type="button" data-gc="5">5</button>
+                <button type="button" data-gc="6" class="on">6</button>
+                <button type="button" data-gc="7">7</button>
+                <button type="button" data-gc="8">8</button>
               </div>
-              <div class="pk-person" id="pkPerson" hidden>
-                <div class="pk-person-card">
-                  <div class="pk-person-top">🙋 오늘의 발표자</div>
-                  <div class="pk-person-name" id="pkPersonName">두근두근…</div>
-                  <div class="pk-person-sub" id="pkPersonSub">뽑기 버튼을 눌러 주세요!</div>
+              <div class="pk-track" id="pkTrack">
+                <div class="pk-lanes" id="pkLanes">
+                  <div class="pk-flines" id="pkFLines"></div>
+                  <canvas class="pk-race-fx" id="pkRaceFx"></canvas>
+                  <div class="pk-runners" id="pkRunners"></div>
                 </div>
+                <div class="pk-ruler" id="pkRuler" aria-hidden="true"></div>
               </div>
-              <div class="pk-char-bar" id="pkCharBar"></div>
               <div class="pk-count" id="pkCountdown" hidden></div>
               <canvas class="pk-fx" id="pkFx"></canvas>
               <div class="pk-result" id="pkResult" hidden></div>
@@ -329,15 +338,17 @@
             <!-- 룰렛 아레나 -->
             <div class="pk-arena pk-arena-wheel" id="pkWheelArena" hidden>
               <div class="pk-arena-top">
-                <span class="pk-arena-badge" id="pkWheelBadge">🎡 6개 모둠 · 룰렛</span>
+                <span class="pk-arena-badge" id="pkWheelBadge">🎡 모둠 뽑기 · 6개 모둠</span>
                 <button class="pk-toggle" id="pkExcludeW" hidden>이미 뽑힌 학생 제외 <b>OFF</b></button>
                 <div class="pk-live pk-live-wheel"><span class="live-dot"></span><span class="live-lbl">LIVE</span><span class="live-sep">│</span><span class="live-txt" id="pkWheelLiveTxt">룰렛을 돌려 볼까요?</span></div>
               </div>
               <div class="wheel-area">
                 <div class="wheel-wrap" id="wheelWrap">
-                  <div class="wheel-pointer"></div>
+                  <div class="wheel-pointer" id="wheelPointer" aria-hidden="true">
+                    <svg viewBox="0 0 40 56"><path d="M20 55 L4 24 Q2 8 20 6 Q38 8 36 24 Z" fill="#E8886F"/><path d="M20 51 L7.5 25 Q6.5 12 20 10 Q33.5 12 32.5 25 Z" fill="#F7B49E"/><circle cx="20" cy="19" r="6.5" fill="#FFF7E4" stroke="#D9A45C" stroke-width="2"/></svg>
+                  </div>
                   <svg class="wheel-svg" id="wheelSvg" viewBox="-200 -200 400 400"></svg>
-                  <div class="wheel-hub"><span>🎡</span></div>
+                  <button class="wheel-hub" id="wheelHubBtn" type="button" aria-label="룰렛 돌리기"><span class="wh-go">GO!</span><span class="wh-sub">돌리기</span></button>
                 </div>
                 <div class="wheel-side">
                   <div class="wheel-now" id="wheelNow">룰렛을 돌려 볼까요?</div>
@@ -492,16 +503,16 @@
 <div class="modal-root" id="modalRoot"></div>
 <div class="toast-root" id="toastRoot" aria-live="polite"></div>
 
-<script src="js/v101/util.js"></script>
-<script src="js/v101/audio.js"></script>
-<script src="js/v101/sprites.js"></script>
-<script src="js/v101/timer.js"></script>
-<script src="js/v101/checklist.js"></script>
-<script src="js/v101/board.js"></script>
-<script src="js/v101/notice.js"></script>
-<script src="js/v101/picker.js"></script>
-<script src="js/v101/clean.js"></script>
-<script src="js/v101/settings.js"></script>
-<script src="js/v101/app.js"></script>
+<script src="js/v110/util.js"></script>
+<script src="js/v110/audio.js"></script>
+<script src="js/v110/sprites.js"></script>
+<script src="js/v110/timer.js"></script>
+<script src="js/v110/checklist.js"></script>
+<script src="js/v110/board.js"></script>
+<script src="js/v110/notice.js"></script>
+<script src="js/v110/picker.js"></script>
+<script src="js/v110/clean.js"></script>
+<script src="js/v110/settings.js"></script>
+<script src="js/v110/app.js"></script>
 </body>
 </html>
