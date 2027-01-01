@@ -1,0 +1,475 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>교실 도구</title>
+<meta name="description" content="교실에서 바로 쓰는 타이머·체크리스트·칠판·알림장·발표 뽑기·청소 타이머">
+<meta name="theme-color" content="#FAF4E6">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="교실 도구">
+<link rel="manifest" href="manifest.json">
+<link rel="icon" href="icons/icon-192.png?v=100" sizes="192x192" type="image/png">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png?v=100">
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+<div class="app" id="app">
+
+  <!-- ───── 왼쪽 슬림 세로 레일 (데스크톱·가로 태블릿) ───── -->
+  <aside class="rail" id="rail" aria-label="주요 메뉴">
+    <button class="rail-home" id="railHome" title="타이머로" aria-label="타이머로">
+      <svg viewBox="0 0 40 40" width="26" height="26" aria-hidden="true">
+        <rect x="4" y="6" width="32" height="28" rx="7" fill="#2F6249"/>
+        <rect x="4" y="6" width="32" height="28" rx="7" fill="none" stroke="#B67B3B" stroke-width="2.6"/>
+        <path d="M11 15h12M11 20.5h18M11 26h9" stroke="#FFF4D8" stroke-width="2.4" stroke-linecap="round"/>
+        <circle cx="28.5" cy="15" r="3" fill="#FFC94A"/>
+      </svg>
+    </button>
+    <div class="rail-sep"></div>
+    <nav class="rail-nav" id="railNav">
+      <button class="rail-item" data-tab="timer"><span class="ri-ico">⏱️</span><span class="ri-lbl">타이머</span></button>
+      <button class="rail-item" data-tab="check"><span class="ri-ico">✅</span><span class="ri-lbl">체크리스트</span></button>
+      <button class="rail-item" data-tab="board"><span class="ri-ico">🖍️</span><span class="ri-lbl">칠판</span></button>
+      <button class="rail-item" data-tab="notice"><span class="ri-ico">📋</span><span class="ri-lbl">알림장</span></button>
+      <button class="rail-item" data-tab="pick"><span class="ri-ico">🎲</span><span class="ri-lbl">발표 뽑기</span></button>
+      <button class="rail-item" data-tab="clean"><span class="ri-ico">🧹</span><span class="ri-lbl">청소·역할</span></button>
+    </nav>
+    <button class="rail-set" id="btnSettings" title="설정" aria-label="설정">⚙️</button>
+  </aside>
+
+  <!-- ───── 오른쪽 메인 ───── -->
+  <div class="main">
+    <header class="topbar">
+      <div class="tb-left">
+        <h1 class="tb-title">우리 반 보드</h1>
+        <button class="class-pill" id="classPill" title="학급 이름 바꾸기">6학년 2반</button>
+      </div>
+      <div class="tb-right">
+        <button class="date-pill" id="datePill" title="오늘 알림장 보기">📅 <span id="datePillTxt">1월 1일 (금)</span></button>
+        <button class="icon-btn tb-set" id="btnSettingsM" title="설정" aria-label="설정">⚙️</button>
+      </div>
+    </header>
+
+    <main class="stage" id="stage">
+
+      <!-- ① 타이머 -->
+      <section class="tab-panel" id="tab-timer" data-panel="timer">
+        <div class="tm-wrap">
+          <div class="tm-head">
+            <div class="seg tm-modes" id="tmModes">
+              <button data-mode="digital" class="on">⏱️ 디지털 타이머</button>
+              <button data-mode="pomo">🍅 뽀모도로</button>
+              <button data-mode="stopwatch">⏲️ 스톱워치</button>
+              <button data-mode="analog">🕐 아날로그 시계</button>
+              <button data-mode="clock">📟 디지털 시계</button>
+            </div>
+            <div class="tm-tools">
+              <button class="pill-btn" id="tmSound">🔊 소리 ON</button>
+              <button class="pill-btn" id="tmFull">⛶ 전체 화면</button>
+            </div>
+          </div>
+          <div class="tm-body">
+            <div class="tm-ringwrap" id="tmRingWrap">
+              <svg class="ring" id="tmRingSvg" viewBox="0 0 400 400" aria-hidden="true">
+                <circle class="ring-track" cx="200" cy="200" r="170"/>
+                <circle class="ring-prog" id="tmRingProg" cx="200" cy="200" r="170"/>
+                <circle class="ring-knob" id="tmRingKnob" cx="200" cy="30" r="9"/>
+              </svg>
+              <svg class="analog-clock" id="tmAnalog" viewBox="0 0 400 400" hidden aria-label="아날로그 시계">
+                <circle cx="200" cy="200" r="170" fill="#FFFDF8" stroke="#EFE2C8" stroke-width="3"/>
+                <g id="ahTicks"></g>
+                <g id="ahNums"></g>
+                <g id="ahHour" class="ah-hand"><line x1="200" y1="214" x2="200" y2="118" stroke="#3A2A18" stroke-width="12" stroke-linecap="round"/></g>
+                <g id="ahMin" class="ah-hand"><line x1="200" y1="220" x2="200" y2="76" stroke="#3A2A18" stroke-width="8.5" stroke-linecap="round"/></g>
+                <g id="ahSec" class="ah-hand"><line x1="200" y1="232" x2="200" y2="56" stroke="#E05545" stroke-width="3.6" stroke-linecap="round"/><circle cx="200" cy="232" r="6.5" fill="#E05545"/></g>
+                <circle cx="200" cy="200" r="10" fill="#3A2A18"/><circle cx="200" cy="200" r="4.2" fill="#F5A623"/>
+              </svg>
+              <div class="tm-center" id="tmCenter">
+                <div class="tm-label" id="tmLabel">• 남은 시간</div>
+                <div class="tm-time" id="tmTime">15:00</div>
+                <button class="tm-chip" id="tmChip" title="시간 직접 설정">15분 타이머 ✎</button>
+              </div>
+            </div>
+            <div class="tm-clockfoot" id="tmClockFoot" hidden><span id="cfDate">01월 01일 (금요일)</span><span class="cf-dot">·</span><span id="cfTime">오후 06:48:12</span></div>
+            <div class="tm-dclock" id="tmDClock" hidden>
+              <div class="dc-bar">
+                <span class="dc-date" id="dcDate">01월 01일 (금요일)</span>
+                <button class="pill-btn on" id="dcToggle" type="button">24시간</button>
+              </div>
+              <div class="dc-time" id="dcTime"><span class="ampm" id="dcAmpm">오후</span><span id="dcHms">06:48:12</span></div>
+              <div class="dc-sub">📟 교실 시계 · 초 단위까지 실시간</div>
+            </div>
+            <div class="tm-controls" id="tmControls">
+              <button class="btn primary big" id="tmStart">▶ 시작</button>
+              <button class="btn ghost big" id="tmReset">↺ 초기화</button>
+              <button class="btn ghost big" id="tmSkip" hidden>⏭ 건너뛰기</button>
+            </div>
+            <div class="tm-quick" id="tmQuickRow">
+              <span class="q-lbl">빠른 시간</span>
+              <button class="chip" data-min="1">1분</button>
+              <button class="chip" data-min="3">3분</button>
+              <button class="chip" data-min="5">5분</button>
+              <button class="chip" data-min="10">10분</button>
+              <button class="chip sel" data-min="15">15분</button>
+              <button class="chip" data-min="25">25분</button>
+            </div>
+            <div class="tm-pomo-cfg" id="tmPomoCfg" hidden>
+              <div class="stp-group"><span class="stp-lbl">🍅 집중</span><button class="stp-btn" data-pstep="focus" data-d="-1">−</button><b id="tmPomoFocusVal">25</b><span class="stp-unit">분</span><button class="stp-btn" data-pstep="focus" data-d="1">+</button></div>
+              <div class="stp-group"><span class="stp-lbl">☕ 휴식</span><button class="stp-btn" data-pstep="break" data-d="-1">−</button><b id="tmPomoBreakVal">5</b><span class="stp-unit">분</span><button class="stp-btn" data-pstep="break" data-d="1">+</button></div>
+              <span class="pomo-info" id="tmPomoInfo">🍅 오늘 0세션</span>
+            </div>
+            <div class="tm-laps" id="tmLaps" hidden></div>
+            <div class="tm-focus" id="tmFocusRow">
+              <span class="fx-ico">✏️</span><span class="fx-tag">집중 문구</span>
+              <input id="tmFocus" type="text" maxlength="30" placeholder="예: 사회 탐구 활동" autocomplete="off">
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ② 체크리스트 -->
+      <section class="tab-panel" id="tab-check" data-panel="check">
+        <div class="ck-wrap">
+          <div class="ck-top">
+            <div class="ck-title">
+              <span class="t-ico">✅</span>
+              <h2>학생용 체크리스트</h2>
+              <span class="pill" id="ckMeta">4개 항목 · 24명</span>
+            </div>
+            <div class="ck-stats">
+              <span class="ck-legend"><i class="lg-oval"></i>완료 — 다시 누르면 취소</span>
+              <div class="ck-all">
+                <span class="ck-all-l">모두 끝낸 학생</span>
+                <b id="ckAllNum">0</b><span class="ck-all-d" id="ckAllDen">/ 24</span>
+                <div class="ck-bar"><i id="ckAllBar"></i></div>
+              </div>
+              <button class="mini-btn" id="ckResetAll">↺ 전체 초기화</button>
+            </div>
+          </div>
+          <div class="ck-grid" id="ckGrid"></div>
+        </div>
+      </section>
+
+      <!-- ③ 칠판 -->
+      <section class="tab-panel" id="tab-board" data-panel="board">
+        <div class="bd-wrap">
+          <div class="bd-bar bar-card">
+            <div class="bd-title">
+              <span class="t-ico">🖍️</span>
+              <h2>칠판</h2>
+              <span class="pill">손글씨도, 타이핑도</span>
+            </div>
+            <div class="seg bd-themes" id="bdThemes">
+              <button data-btheme="green" class="on">🟩 초록 칠판</button>
+              <button data-btheme="white">⬜ 화이트 보드</button>
+              <button data-btheme="cream">🧈 크림 보드</button>
+            </div>
+            <button class="btn ghost danger" id="bdClear">🧹 전체 비우기</button>
+          </div>
+          <div class="bd-tools bar-card">
+            <div class="seg tool-seg" id="bdTools">
+              <button data-tool="pen" class="on">🖊️ 펜</button>
+              <button data-tool="hl">🖍️ 형광펜</button>
+              <button data-tool="eraser">🧽 지우개</button>
+            </div>
+            <div class="bd-group">
+              <button class="ic-btn" id="bdUndo" title="실행취소" aria-label="실행취소">↶</button>
+              <button class="ic-btn" id="bdRedo" title="다시실행" aria-label="다시실행">↷</button>
+            </div>
+            <div class="bd-colors" id="bdColors"></div>
+            <div class="bd-sizes" id="bdSizes">
+              <button class="sz-btn" data-size="0" title="가늘게"><i style="width:5px;height:5px"></i></button>
+              <button class="sz-btn on" data-size="1" title="보통"><i style="width:9px;height:9px"></i></button>
+              <button class="sz-btn" data-size="2" title="굵게"><i style="width:14px;height:14px"></i></button>
+            </div>
+            <div class="bd-group">
+              <button class="pill-btn" id="bdText">T 타이핑</button>
+            </div>
+            <span class="bd-hint">💡 손가락으로 바로 쓰고, T로 타이핑해요</span>
+          </div>
+          <div class="bd-stage theme-green" id="bdStage">
+            <canvas id="bdCanvas"></canvas>
+            <div class="bd-texts" id="bdTexts"></div>
+            <div class="bd-erase-ring" id="bdEraseRing" hidden></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ④ 알림장 -->
+      <section class="tab-panel" id="tab-notice" data-panel="notice">
+        <div class="nt-wrap">
+          <div class="nt-bar bar-card">
+            <div class="bd-title">
+              <span class="t-ico">📋</span>
+              <h2>알림장</h2>
+              <span class="pill">분필로 쓰는 오늘의 알림</span>
+            </div>
+            <div class="nt-tools">
+              <div class="seg nt-colors" id="ntColors">
+                <button data-ncolor="white" class="on" title="흰색 분필"><i style="background:#FFF8E7"></i>흰색</button>
+                <button data-ncolor="yellow" title="노랑 분필"><i style="background:#F7D964"></i>노랑</button>
+                <button data-ncolor="pink" title="분홍 분필"><i style="background:#F7A6BC"></i>분홍</button>
+                <button data-ncolor="mint" title="민트 분필"><i style="background:#93E2BA"></i>민트</button>
+              </div>
+              <div class="nt-size">
+                <button class="mini-btn" id="ntFontDown" title="글자 작게">A−</button>
+                <span class="nt-size-val" id="ntFontVal">100%</span>
+                <button class="mini-btn" id="ntFontUp" title="글자 크게">A+</button>
+              </div>
+              <button class="pill-btn on" id="ntNumToggle" title="번호 매기기 켜기/끄기">1. 번호 ON</button>
+              <button class="pill-btn" id="ntCopy">📋 복사</button>
+              <button class="pill-btn" id="ntFull">⛶ 전체 화면</button>
+              <button class="pill-btn danger-soft" id="ntReset">↺ 초기화</button>
+            </div>
+          </div>
+          <div class="nt-board-frame" id="ntFrame">
+            <div class="nt-board" id="ntBoard">
+              <div class="nt-head">
+                <button class="nt-date-btn" id="ntPrev" title="이전 날짜" aria-label="이전 날짜">◀</button>
+                <div class="nt-date-box">
+                  <div class="nt-date" id="ntDate">01월 01일 (금요일)</div>
+                  <div class="nt-date-sub"><span class="nt-today-chip" id="ntTodayChip">오늘</span><span class="nt-sub-txt">분필로 쓰는 알림장</span></div>
+                </div>
+                <button class="nt-date-btn" id="ntNext" title="다음 날짜" aria-label="다음 날짜">▶</button>
+                <button class="nt-today-btn" id="ntToday" hidden>오늘로</button>
+              </div>
+              <div class="nt-lines" id="ntLines"></div>
+              <div class="nt-foot">
+                <button class="nt-add" id="ntAdd">＋ 줄 추가</button>
+                <span class="nt-hint">줄에서 Enter를 누르면 다음 줄이 생겨요 · 체크 ○를 누르면 완료 표시</span>
+              </div>
+            </div>
+            <div class="nt-tray" aria-hidden="true">
+              <span class="chalk c1"></span><span class="chalk c2"></span><span class="chalk c3"></span><span class="chalk c4"></span>
+              <span class="eraser"><i></i></span>
+            </div>
+          </div>
+          <button class="nt-exit" id="ntExit" hidden>⛶ 전체 화면 나가기</button>
+        </div>
+      </section>
+
+      <!-- ⑤ 발표 뽑기 -->
+      <section class="tab-panel" id="tab-pick" data-panel="pick">
+        <div class="pk-wrap">
+          <div class="pk-bar bar-card">
+            <div class="seg pk-modes" id="pkModes">
+              <button data-pmode="person">🙋 개인 뽑기</button>
+              <button data-pmode="group" class="on">👥 모둠 뽑기</button>
+              <button data-pmode="order">🔢 모둠 순서</button>
+            </div>
+            <div class="pk-theme-wrap">
+              <span class="pk-theme-lbl">테마</span>
+              <div class="seg pk-themes" id="pkThemes">
+                <button data-ptheme="race" class="on">🏁 달리기</button>
+                <button data-ptheme="wheel">🎡 룰렛</button>
+              </div>
+              <button class="pill-btn" id="pkSound">🔊 소리 ON</button>
+            </div>
+          </div>
+
+          <div class="pk-stage" id="pkStage">
+            <!-- 달리기 아레나 -->
+            <div class="pk-arena pk-arena-race" id="pkRaceArena">
+              <div class="pk-arena-top">
+                <span class="pk-arena-badge" id="pkArenaBadge">🏁 6개 모둠 · 달리기</span>
+                <button class="pk-toggle" id="pkExclude" hidden>이미 뽑힌 학생 제외 <b>OFF</b></button>
+                <div class="pk-live" id="pkLive">
+                  <span class="live-dot"></span><span class="live-lbl">LIVE</span><span class="live-sep">│</span><span class="live-txt" id="pkLiveTxt">출발을 기다리는 중!</span>
+                </div>
+              </div>
+              <div class="pk-lanes" id="pkLanes"></div>
+              <div class="pk-person" id="pkPerson" hidden>
+                <div class="pk-person-card">
+                  <div class="pk-person-top">🙋 오늘의 발표자</div>
+                  <div class="pk-person-name" id="pkPersonName">두근두근…</div>
+                  <div class="pk-person-sub" id="pkPersonSub">뽑기 버튼을 눌러 주세요!</div>
+                </div>
+              </div>
+              <div class="pk-char-bar" id="pkCharBar"></div>
+              <div class="pk-count" id="pkCountdown" hidden></div>
+              <canvas class="pk-fx" id="pkFx"></canvas>
+              <div class="pk-result" id="pkResult" hidden></div>
+            </div>
+
+            <!-- 룰렛 아레나 -->
+            <div class="pk-arena pk-arena-wheel" id="pkWheelArena" hidden>
+              <div class="pk-arena-top">
+                <span class="pk-arena-badge" id="pkWheelBadge">🎡 6개 모둠 · 룰렛</span>
+                <button class="pk-toggle" id="pkExcludeW" hidden>이미 뽑힌 학생 제외 <b>OFF</b></button>
+                <div class="pk-live pk-live-wheel"><span class="live-dot"></span><span class="live-lbl">LIVE</span><span class="live-sep">│</span><span class="live-txt" id="pkWheelLiveTxt">룰렛을 돌려 볼까요?</span></div>
+              </div>
+              <div class="wheel-area">
+                <div class="wheel-wrap" id="wheelWrap">
+                  <div class="wheel-pointer"></div>
+                  <svg class="wheel-svg" id="wheelSvg" viewBox="-200 -200 400 400"></svg>
+                  <div class="wheel-hub"><span>🎡</span></div>
+                </div>
+                <div class="wheel-side">
+                  <div class="wheel-now" id="wheelNow">룰렛을 돌려 볼까요?</div>
+                  <div class="wheel-picked" id="wheelPicked"></div>
+                </div>
+              </div>
+              <canvas class="pk-fx" id="pkFxW"></canvas>
+              <div class="pk-result" id="pkResultW" hidden></div>
+            </div>
+
+            <!-- 아래 조작 바 -->
+            <div class="pk-bottom">
+              <div class="pk-bottom-l">
+                <div class="pk-say" id="pkSay">📣 출발 버튼을 누르면 레이스가 시작돼요!</div>
+                <div class="pk-ranks" id="pkRanks"></div>
+              </div>
+              <div class="pk-bottom-r">
+                <button class="btn primary big" id="pkGo">🏁 출발!</button>
+                <button class="btn ghost big" id="pkAgain" disabled>🔀 다시 뽑기</button>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ⑥ 청소·1인1역 -->
+      <section class="tab-panel" id="tab-clean" data-panel="clean">
+        <div class="cln-wrap">
+          <div class="cln-left card">
+            <div class="cln-left-head">
+              <span class="cln-ico">🧹</span>
+              <h2 id="clnTitle">오늘의 정리 시간</h2>
+              <span class="pill" id="clnModeBadge">🧹 청소 모드</span>
+              <button class="pill-btn cln-full-btn" id="clnFull">⛶ 전체 화면</button>
+            </div>
+            <div class="cln-steps" id="clnSteps" hidden>
+              <span class="cln-step" data-step="0">① 청소</span>
+              <span class="cln-arrow">→</span>
+              <span class="cln-step" data-step="1">② 1인1역</span>
+            </div>
+            <div class="cln-banners">
+              <div class="cln-chair-ribbon" id="clnChairRibbon" hidden>🪑 의자 올리기 먼저! — 정리가 끝나기 전에 의자를 책상 위로 올려요</div>
+              <div class="cln-done" id="clnDone" hidden>✨ 정리 시간 끝! 수고했어요</div>
+            </div>
+            <div class="cln-ringwrap">
+              <svg class="ring" viewBox="0 0 400 400" aria-hidden="true">
+                <circle class="ring-track" cx="200" cy="200" r="170"/>
+                <circle class="ring-prog" id="clnRingProg" cx="200" cy="200" r="170"/>
+                <circle class="ring-knob" id="clnRingKnob" cx="200" cy="30" r="9"/>
+              </svg>
+              <div class="cln-center">
+                <div class="cln-label" id="clnLabel">• 남은 시간</div>
+                <div class="cln-time" id="clnTime">07:00</div>
+                <div class="cln-chips">
+                  <span class="cln-chip" id="clnChip">총 7분</span>
+                  <span class="cln-chip chair" id="clnChairChip" hidden>🪑 의자 올리기</span>
+                </div>
+              </div>
+            </div>
+            <div class="cln-controls">
+              <button class="btn primary big" id="clnStart">▶ 시작</button>
+              <button class="btn ghost big" id="clnPause" disabled>⏸ 일시정지</button>
+              <button class="btn round-btn" id="clnReset" title="초기화" aria-label="초기화">↺</button>
+            </div>
+            <div class="cln-quick">
+              <span class="q-lbl">빠른 시간</span>
+              <button class="chip" data-cmin="3">3분</button>
+              <button class="chip" data-cmin="5">5분</button>
+              <button class="chip sel" data-cmin="7">7분</button>
+              <button class="chip" data-cmin="10">10분</button>
+            </div>
+            <div class="cln-notes-timer" id="clnNotesTimer"></div>
+          </div>
+
+          <div class="cln-right">
+            <div class="card cln-card">
+              <div class="cln-card-title">무엇을 정리할까요?</div>
+              <div class="seg cln-modes big" id="clnModes">
+                <button data-cmode="clean" class="on">🧹 청소</button>
+                <button data-cmode="duty">🙋 1인1역</button>
+                <button data-cmode="both">✨ 둘 다</button>
+              </div>
+              <div class="cln-hint">‘둘 다’를 고르면 청소 → 1인1역 순서로 이어서 알려 줘요.</div>
+            </div>
+
+            <div class="card cln-card">
+              <div class="cln-card-title">시간 설정 <span class="sub">분 · 초 자유롭게</span></div>
+              <div class="cln-time-set">
+                <div class="stp-group">
+                  <button class="stp-btn lg" id="clnMinDown">−</button>
+                  <b class="stp-val lg" id="clnMinVal">07</b>
+                  <button class="stp-btn lg" id="clnMinUp">+</button>
+                  <span class="stp-unit">분</span>
+                </div>
+                <span class="cln-colon">:</span>
+                <div class="stp-group">
+                  <button class="stp-btn lg" id="clnSecDown">−</button>
+                  <b class="stp-val lg" id="clnSecVal">00</b>
+                  <button class="stp-btn lg" id="clnSecUp">+</button>
+                  <span class="stp-unit">초</span>
+                </div>
+              </div>
+            </div>
+
+            <div class="card cln-card cln-chair-card">
+              <div class="cln-chair-l">
+                <div class="cln-card-title">🪑 의자 올리기</div>
+                <div class="cln-hint">정리 끝나기 전에 의자를 책상 위로!</div>
+              </div>
+              <label class="switch">
+                <input type="checkbox" id="clnChair">
+                <span class="sw-track"><i></i></span>
+                <b class="sw-lbl" id="clnChairLbl">OFF</b>
+              </label>
+            </div>
+
+            <div class="card cln-card cln-note-card">
+              <div class="cln-card-title">추가 안내 <span class="sub">임시로 한 줄 더</span></div>
+              <div class="cln-note-add">
+                <span class="na-ico">✏️</span>
+                <input type="text" id="clnNoteInput" maxlength="40" placeholder="예: 미술 작품 가져가기" autocomplete="off">
+                <button class="mini-btn amber" id="clnNoteAdd">＋ 추가</button>
+              </div>
+              <div class="cln-note-head"><span>오늘 임시 안내</span><span class="cnt" id="clnNoteCnt">0개</span></div>
+              <div class="cln-note-list" id="clnNoteList"></div>
+              <div class="cln-freq-lbl">자주 쓰는 안내</div>
+              <div class="cln-freq" id="clnFreq">
+                <button class="chip dashed" data-note="물통 가져가기">💧 물통 가져가기</button>
+                <button class="chip dashed" data-note="읽을 책 챙기기">📚 읽을 책 챙기기</button>
+              </div>
+              <div class="cln-foot-hint">💡 여기에 적은 안내는 오늘 하루만 보여요.</div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+    </main>
+  </div>
+
+  <!-- ───── 폰·세로 태블릿 하단 탭바 ───── -->
+  <nav class="bottom-nav" id="bottomNav" aria-label="주요 메뉴">
+    <button class="bn-item" data-tab="timer"><span class="bn-ico">⏱️</span><span class="bn-lbl">타이머</span></button>
+    <button class="bn-item" data-tab="check"><span class="bn-ico">✅</span><span class="bn-lbl">체크리스트</span></button>
+    <button class="bn-item" data-tab="board"><span class="bn-ico">🖍️</span><span class="bn-lbl">칠판</span></button>
+    <button class="bn-item" data-tab="notice"><span class="bn-ico">📋</span><span class="bn-lbl">알림장</span></button>
+    <button class="bn-item" data-tab="pick"><span class="bn-ico">🎲</span><span class="bn-lbl">발표 뽑기</span></button>
+    <button class="bn-item" data-tab="clean"><span class="bn-ico">🧹</span><span class="bn-lbl">청소·역할</span></button>
+  </nav>
+</div>
+
+<!-- 모달·토스트 자리 -->
+<div class="modal-root" id="modalRoot"></div>
+<div class="toast-root" id="toastRoot" aria-live="polite"></div>
+
+<script src="js/util.js"></script>
+<script src="js/audio.js"></script>
+<script src="js/sprites.js"></script>
+<script src="js/timer.js"></script>
+<script src="js/checklist.js"></script>
+<script src="js/board.js"></script>
+<script src="js/notice.js"></script>
+<script src="js/picker.js"></script>
+<script src="js/clean.js"></script>
+<script src="js/settings.js"></script>
+<script src="js/app.js"></script>
+</body>
+</html>
