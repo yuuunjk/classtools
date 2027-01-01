@@ -6,6 +6,8 @@
   const PIE_R = 126; // 파이 반지름(viewBox 400 기준 — 눈금(126~148) 안쪽)
   let els = {};
   let tickTimer = null;
+  const dWatch = CT.prewarn ? CT.prewarn.watcher() : { update() {}, reset() {} };
+  const pWatch = CT.prewarn ? CT.prewarn.watcher() : { update() {}, reset() {} };
 
   const S = {
     mode: 'digital',
@@ -208,6 +210,7 @@
   function render() {
     if (!els.time) return;
     const m = S.mode;
+    if (els.prewarnWrap) els.prewarnWrap.hidden = (m === 'stopwatch');
     els.modes.querySelectorAll('button').forEach((b) => b.classList.toggle('on', b.dataset.mode === m));
     els.ringWrap.classList.toggle('pie-mode', m === 'pomo');
     els.ringWrap.classList.toggle('digital-mode', m === 'digital');
@@ -276,14 +279,18 @@
       const rem = S.digital.endAt - Date.now();
       if (rem <= 0) {
         S.digital.running = false; S.digital.remaining = 0;
+        dWatch.reset();
         CT.audio.timerDone();
         CT.toast('⏰ 시간이 끝났어요!');
         flashDone();
+      } else {
+        dWatch.update(rem, S.digital.endAt);
       }
       render();
     } else if (S.mode === 'pomo' && S.pomo.running) {
       const p = S.pomo;
-      if (p.endAt - Date.now() <= 0) {
+      const rem = p.endAt - Date.now();
+      if (rem <= 0) {
         if (p.phase === 'focus') {
           p.sessions++; savePomoSessions();
           p.phase = 'break';
@@ -298,6 +305,8 @@
           CT.audio.timerDone();
           CT.toast('☕ 휴식 끝! 🥧 다시 시작해요');
         }
+      } else {
+        pWatch.update(rem, p.endAt + '|' + p.phase);
       }
       render();
       ensurePieLoop();
@@ -407,6 +416,7 @@
   function init() {
     els = {
       modes: $('#tmModes'), sound: $('#tmSound'), full: $('#tmFull'), ringWrap: $('#tmRingWrap'),
+      prewarnWrap: $('#tmPrewarn'),
       prog: $('#tmRingProg'), knob: $('#tmRingKnob'), label: $('#tmLabel'), time: $('#tmTime'),
       timeInputs: $('#tmTimeInputs'), tmMin: $('#tmMin'), tmSec: $('#tmSec'),
       start: $('#tmStart'), reset: $('#tmReset'), skip: $('#tmSkip'),
@@ -421,6 +431,7 @@
     els.prog.style.strokeDasharray = C.toFixed(2);
     els.prog.style.strokeDashoffset = C.toFixed(2);
     buildPie();
+    if (CT.prewarn) { CT.prewarn.mount(els.prewarnWrap); }
     if (els.pie) {
       els.pie.addEventListener('pointerdown', (e) => {
         if (S.mode !== 'pomo') return;

@@ -1,4 +1,5 @@
-/* ═══ ⑤ 발표 뽑기 v1.1.0 r3 — 🙋 개인 뽑기 · 👥 모둠 뽑기(룰렛) · 🔢 모둠 순서(정면 달리기 + 스크롤 카메라 + 3막 드라마) ═══
+/* ═══ ⑤ 발표 뽑기 v1.2.0 — 🙋 개인 뽑기(정글 드롭 물리 게임) · 👥 모둠 뽑기(룰렛) · 🔢 모둠 순서(정면 달리기 + 스크롤 카메라 + 3막 드라마) ═══
+   · v1.2.0 개인 뽑기: 참고 영상 그대로 — 2D 물리 낙하 장애물 게임(정글 드롭)! 왼쪽 전체맵 · 가운데 정글 코스 · 오른쪽 순위
    · 달리기: 100m 월드 + 스크롤 카메라 — 선두권을 따라가며 10m마다 거리 표식·점선·양옆 잔디/연석·깃발/콘/타이어가 위로 쏙쏙 흐름
    · 레인: 위 → 아래 세로 평행(2~8) · 정면 스프라이트(assets/racers_front) · 머리 위 풍선 번호
    · 막판 85~100m: 카메라가 결승선 뷰에서 멈추고(결승선 82% 높이) 체커기 결승선을 하나씩 밟고 통과
@@ -127,7 +128,7 @@
   function badgeText() {
     if (S.mode === 'person') {
       const n = personalPool().length;
-      return `🎡 개인 룰렛 · ${S.filter === 'all' ? '' : FILTER_LABEL[S.filter] + ' '}${n}명`;
+      return `🐒 개인 뽑기 · 정글 드롭 · ${S.filter === 'all' ? '' : FILTER_LABEL[S.filter] + ' '}${n}명`;
     }
     const n = CT.getGroups().count;
     if (S.mode === 'draw') return `🎡 모둠 뽑기 · ${n}개 모둠`;
@@ -157,12 +158,14 @@
     els.modes.querySelectorAll('button').forEach((b) => b.classList.toggle('on', b.dataset.pmode === S.mode));
     const person = S.mode === 'person', order = S.mode === 'order';
     if (els.filter) els.filter.hidden = !person;
+    const wr = els.themeWrap || (els.themeWrap = document.querySelector('.pk-theme-wrap'));
+    if (wr) wr.hidden = person;
     const lbl = els.themeLbl || (els.themeLbl = document.querySelector('.pk-theme-lbl'));
     if (lbl) lbl.hidden = !order;
     if (els.themes) els.themes.hidden = !order;
     if (els.themeTag) {
-      els.themeTag.hidden = order;
-      els.themeTag.textContent = person ? '🎡 개인 룰렛' : '🎡 모둠 룰렛';
+      els.themeTag.hidden = order || person;
+      els.themeTag.textContent = person ? '🐒 정글 드롭' : '🎡 모둠 룰렛';
     }
     if (els.themes) els.themes.querySelectorAll('button').forEach((b) => {
       b.hidden = false;
@@ -171,12 +174,35 @@
     syncFilterBtns();
   }
   function syncExcludeBtn() {
-    [els.exclude, els.excludeW].forEach((b) => {
+    [els.exclude, els.excludeW, els.drExclude].forEach((b) => {
       if (!b) return;
       b.hidden = S.mode !== 'person';
       b.classList.toggle('on', S.exclude);
       b.innerHTML = `이미 뽑힌 학생 제외 <b>${S.exclude ? 'ON' : 'OFF'}</b>`;
     });
+    syncDropPicked();
+  }
+  /* 정글 드롭 출전 학생(필터 적용) + 지명 초기화 칩 */
+  function dropPoolItems() {
+    const stus = students();
+    return personalPool().map((i) => ({ idx: i, num: i + 1, name: CT.studentLabel(i, stus[i]) }));
+  }
+  function syncDropPicked() {
+    const btn = els.dropPickedReset; if (!btn) return;
+    const n = S.picked.length;
+    btn.hidden = !(S.mode === 'person' && S.exclude && n > 0);
+    btn.textContent = `↺ 지명 ${n}명 초기화`;
+  }
+  function syncDropPool() {
+    if (!CT.dropGame) return;
+    let pool = dropPoolItems();
+    if (!pool.length && S.exclude && personalPool(true).length) {
+      S.picked = []; savePrefs();
+      CT.toast('모두 뽑았어요! 지명 목록을 새로 시작할게요');
+      pool = dropPoolItems();
+    }
+    CT.dropGame.setPool(pool, badgeText());
+    syncDropPicked();
   }
   function syncGroupPick() {
     const n = CT.getGroups().count;
@@ -225,7 +251,12 @@
   function resetPicked() {
     S.picked = []; savePrefs();
     CT.toast('지명한 학생을 모두 되돌렸어요');
-    if (S.mode === 'person' && S.status === 'idle') {
+    if (S.mode === 'person') {
+      if (S.status === 'idle') syncDropPool();
+      else { syncDropPicked(); if (els.drBadge) els.drBadge.textContent = badgeText(); }
+      return;
+    }
+    if (S.status === 'idle') {
       buildWheelItems(); applyWheelIdleView();
       if (els.wheelBadge) els.wheelBadge.textContent = badgeText();
     }
@@ -423,10 +454,19 @@
   }
 
   function applyThemeView() {
+    const isDrop = S.mode === 'person';
     const race = S.mode === 'order' && isRaceTheme(S.theme);
     els.raceArena.hidden = !race;
-    els.wheelArena.hidden = race;
-    if (els.filter) els.filter.hidden = S.mode !== 'person';
+    els.dropArena.hidden = !isDrop;
+    els.wheelArena.hidden = race || isDrop;
+    if (els.bottom) els.bottom.hidden = isDrop;
+    if (els.filter) els.filter.hidden = !isDrop;
+    if (isDrop) {
+      syncTopButtons(); syncExcludeBtn(); updateButtons();
+      syncDropPool();
+      if (CT.dropGame) CT.dropGame.onShow();
+      return;
+    }
     if (race) {
       els.arenaBadge.textContent = badgeText();
       els.live.hidden = false;
@@ -1328,9 +1368,10 @@
   function setFilter(f) {
     if (S.status !== 'idle' || !['all', 'M', 'F', 'odd', 'even'].includes(f) || f === S.filter) return;
     S.filter = f; savePrefs(); syncFilterBtns(); CT.audio.tick();
+    if (S.mode === 'person') { syncDropPool(); return; }
     els.wheelBadge.textContent = badgeText();
     buildWheelItems(); applyWheelIdleView();
-    setSay(S.wheel.items.length ? `📣 ${S.mode === 'person' ? FILTER_LABEL[S.filter] + ' ' + S.wheel.items.length + '명' : ''} 룰렛이 준비됐어요!` : '🙋 이 조건에 맞는 학생이 없어요 — 필터나 성별 설정을 확인해 주세요!');
+    setSay(S.wheel.items.length ? `📣 ${FILTER_LABEL[S.filter]} ${S.wheel.items.length}명 룰렛이 준비됐어요!` : '🙋 이 조건에 맞는 학생이 없어요 — 필터나 성별 설정을 확인해 주세요!');
   }
 
   function switchSetting(kind, val) {
@@ -1359,19 +1400,22 @@
     });
     els.sound.addEventListener('click', () => CT.audio.setEnabled(!CT.audio.enabled));
     els.go.addEventListener('click', () => {
-      if (S.status !== 'idle') return;
+      if (S.status !== 'idle' || S.mode === 'person') return;
       if (isRaceTheme(S.theme)) startRace(); else wheelAction();
     });
-    els.wheelHub.addEventListener('click', () => { if (S.status === 'idle') wheelAction(); });
+    els.wheelHub.addEventListener('click', () => { if (S.status === 'idle' && S.mode !== 'person') wheelAction(); });
     els.again.addEventListener('click', () => { CT.audio.tick(); resetToIdle(); });
-    [els.exclude, els.excludeW].forEach((b) => b && b.addEventListener('click', () => {
+    [els.exclude, els.excludeW, els.drExclude].forEach((b) => b && b.addEventListener('click', () => {
       S.exclude = !S.exclude; savePrefs(); syncExcludeBtn(); CT.audio.tick();
-      if (S.mode === 'person' && S.status === 'idle') {
-        els.wheelBadge.textContent = badgeText();
-        buildWheelItems(); applyWheelIdleView();
+      if (S.mode === 'person') {
+        if (S.status === 'idle') syncDropPool();
+        else { if (els.drBadge) els.drBadge.textContent = badgeText(); syncDropPicked(); }
+        renderPickedUI(); syncExcludeBtn(); updateButtons();
+        return;
       }
       renderPickedUI(); syncExcludeBtn(); updateButtons();
     }));
+    if (els.dropPickedReset) els.dropPickedReset.addEventListener('click', () => { CT.audio.tick(); resetPicked(); });
     els.ranks.addEventListener('click', (e) => { if (e.target.closest('[data-reset-picked]')) resetPicked(); });
     els.wheelPicked.addEventListener('click', (e) => { if (e.target.closest('[data-reset-picked]')) resetPicked(); });
     [els.groupPick, els.groupPickW].forEach((bar) => {
@@ -1397,7 +1441,8 @@
   function init() {
     els = {
       modes: $('#pkModes'), filter: $('#pkFilter'), themes: $('#pkThemes'), themeTag: $('#pkThemeTag'), sound: $('#pkSound'), stage: $('#pkStage'),
-      raceArena: $('#pkRaceArena'), wheelArena: $('#pkWheelArena'), arenaTop: $('#pkArenaTop'), arenaBadge: $('#pkArenaBadge'), wheelBadge: $('#pkWheelBadge'),
+      raceArena: $('#pkRaceArena'), wheelArena: $('#pkWheelArena'), dropArena: $('#pkDropArena'), bottom: $('.pk-bottom'), themeWrap: $('.pk-theme-wrap'),
+      arenaTop: $('#pkArenaTop'), arenaBadge: $('#pkArenaBadge'), wheelBadge: $('#pkWheelBadge'), drBadge: $('#drBadge'), drExclude: $('#drExclude'), dropPickedReset: $('#drPickedReset'),
       exclude: $('#pkExclude'), excludeW: $('#pkExcludeW'), live: $('#pkLive'), liveTxt: $('#pkLiveTxt'), wheelLiveTxt: $('#pkWheelLiveTxt'),
       groupPick: $('#pkGroupPick'), groupPickW: $('#pkGroupPickW'), track: $('#pkTrack'), lanes: $('#pkLanes'), runners: $('#pkRunners'), world: $('#pkWorld'), rulerWorld: $('#pkRulerWorld'), ruler: $('#pkRuler'), speedFx: $('#pkSpeedFx'),
       raceFx: $('#pkRaceFx'), countdown: $('#pkCountdown'), fx: $('#pkFx'), fxW: $('#pkFxW'),
@@ -1407,12 +1452,35 @@
     const n = students().length; S.picked = S.picked.filter((i) => i < n && i >= 0);
     syncTopButtons(); syncExcludeBtn(); bind();
     S.status = 'idle';
+    if (CT.dropGame) {
+      CT.dropGame.init({
+        onStatus(st) { S.status = st; syncFilterBtns(); syncExcludeBtn(); updateButtons(); },
+        onWinner(ball) {
+          if (S.mode === 'person' && S.exclude && !S.picked.includes(ball.idx)) { S.picked.push(ball.idx); savePrefs(); }
+          if (els.drBadge) els.drBadge.textContent = badgeText();
+          syncDropPicked();
+        },
+        getPool() {
+          let pool = dropPoolItems();
+          if (!pool.length && S.exclude && personalPool(true).length) {
+            S.picked = []; savePrefs();
+            CT.toast('모두 뽑았어요! 지명 목록을 새로 시작할게요');
+            pool = dropPoolItems();
+          }
+          return { pool, badge: badgeText() };
+        }
+      });
+    }
     resetToIdle();
   }
 
   CT.picker = {
     init,
-    onShow: () => { if (S.mode === 'order' && isRaceTheme(S.theme)) layoutRace(); },
+    onShow: () => {
+      if (S.mode === 'person') { if (CT.dropGame) CT.dropGame.onShow(); return; }
+      if (S.mode === 'order' && isRaceTheme(S.theme)) layoutRace();
+    },
+    onHide: () => { if (CT.dropGame) CT.dropGame.onHide(); },
     onRosterChange: () => {
       const n = students().length; S.picked = S.picked.filter((i) => i < n && i >= 0); savePrefs();
       if (S.status === 'idle') resetToIdle();

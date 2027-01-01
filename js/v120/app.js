@@ -5,9 +5,12 @@
   const $$ = CT.$$;
   const TABS = ['timer', 'clock', 'check', 'board', 'notice', 'pick', 'clean'];
   const app = { tab: 'timer' };
+  let lastTab = null;
 
   function show(tab) {
     if (!TABS.includes(tab)) tab = 'timer';
+    if (lastTab === 'pick' && tab !== 'pick' && CT.picker && CT.picker.onHide) CT.picker.onHide();
+    lastTab = tab;
     app.tab = tab;
     $$('.tab-panel').forEach((p) => p.classList.toggle('on', p.dataset.panel === tab));
     $$('.rail-item, .bn-item').forEach((b) => b.classList.toggle('on', b.dataset.tab === tab));

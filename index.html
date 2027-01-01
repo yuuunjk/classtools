@@ -11,9 +11,9 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
 <meta name="apple-mobile-web-app-title" content="교실 도구">
 <link rel="manifest" href="manifest.json">
-<link rel="icon" href="icons/icon-192.png?v=110" sizes="192x192" type="image/png">
-<link rel="apple-touch-icon" href="icons/apple-touch-icon.png?v=110">
-<link rel="stylesheet" href="css/style-v110-r4.css?v=1.1.0-r4">
+<link rel="icon" href="icons/icon-192.png?v=120" sizes="192x192" type="image/png">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png?v=120">
+<link rel="stylesheet" href="css/style-v120.css?v=1.2.0">
 </head>
 <body>
 <div class="app" id="app">
@@ -53,6 +53,7 @@
               <button data-mode="stopwatch">⏲️ 스톱워치</button>
             </div>
             <div class="tm-tools">
+              <span class="pw-slot" id="tmPrewarn"></span>
               <button class="pill-btn" id="tmSound">🔊 소리 ON</button>
               <button class="pill-btn" id="tmFull">⛶ 전체 화면</button>
             </div>
@@ -318,6 +319,45 @@
               <div class="pk-result" id="pkResult" hidden></div>
             </div>
 
+            <!-- 🙋 개인 뽑기 — 정글 드롭 물리 게임 (v1.2.0) -->
+            <div class="pk-arena pk-arena-drop" id="pkDropArena" hidden>
+              <div class="dr-layout">
+                <aside class="dr-map" aria-label="전체맵">
+                  <div class="dr-map-head"><span class="dr-map-ico">🗺️</span><span>전체맵</span></div>
+                  <div class="dr-map-wrap" id="drMapWrap"><canvas id="drMap"></canvas></div>
+                </aside>
+                <section class="dr-play" id="drPlay">
+                  <canvas id="drCanvas"></canvas>
+                  <div class="dr-top">
+                    <span class="pk-arena-badge dr-badge" id="drBadge">🐒 개인 뽑기 · 정글 드롭 · 24명</span>
+                    <button class="pk-toggle" id="drExclude">이미 뽑힌 학생 제외 <b>OFF</b></button>
+                    <div class="pk-live dr-live"><span class="live-dot"></span><span class="live-lbl">LIVE</span><span class="live-sep">│</span><span class="live-txt" id="drLiveTxt">출발을 기다리는 중!</span></div>
+                  </div>
+                  <div class="dr-empty" id="drEmpty" hidden>🙋 이 조건에 맞는 학생이 없어요<br>필터나 성별 설정을 확인해 주세요</div>
+                </section>
+                <aside class="dr-rank" aria-label="순위">
+                  <div class="dr-rank-head">
+                    <span class="dr-rank-title">🏆 순위</span>
+                    <span class="dr-rank-cnt" id="drRankCnt">24명</span>
+                    <button class="dr-result-btn" id="drResultBtn" type="button">결과 보기</button>
+                  </div>
+                  <ol class="dr-rank-list" id="drRankList"></ol>
+                </aside>
+              </div>
+              <div class="dr-ctrl">
+                <button class="dr-c-btn primary" id="drStart" type="button">▶ 시작하기</button>
+                <button class="dr-c-btn" id="drReset" type="button">↻ 초기화</button>
+                <div class="dr-seg" id="drSpeed" aria-label="배속">
+                  <button data-dspeed="1" class="on" type="button">1x</button>
+                  <button data-dspeed="1.5" type="button">1.5x</button>
+                  <button data-dspeed="2" type="button">2x</button>
+                </div>
+                <button class="dr-c-btn" id="drSound" type="button">🔊 소리 ON</button>
+                <button class="dr-c-btn dr-picked-reset" id="drPickedReset" type="button" hidden></button>
+              </div>
+              <div class="pk-result dr-result" id="drResult" hidden></div>
+            </div>
+
             <!-- 룰렛 아레나 -->
             <div class="pk-arena pk-arena-wheel" id="pkWheelArena" hidden>
               <div class="pk-arena-top">
@@ -375,6 +415,7 @@
               <span class="cln-ico">🧹</span>
               <input class="cln-title-input" id="clnTitle" type="text" maxlength="24" placeholder="오늘의 정리 시간" autocomplete="off" aria-label="활동 제목">
               <span class="pill" id="clnModeBadge">🧹 청소 모드</span>
+              <span class="pw-slot cln-prewarn" id="clnPrewarn"></span>
               <button class="pill-btn cln-full-btn" id="clnFull">⛶ 전체 화면</button>
             </div>
             <div class="cln-steps" id="clnSteps" hidden>
@@ -401,7 +442,10 @@
             </div>
             <div class="cln-note-wide">
               <label class="cln-note-lbl" for="clnNoteArea">📝 추가 안내</label>
-              <textarea class="cln-note-area" id="clnNoteArea" placeholder="오늘의 추가 안내를 큰 글씨로 바로 적어 보세요" spellcheck="false"></textarea>
+              <div class="cln-note-wrap" id="clnNoteWrap">
+                <div class="cln-note-mirror" id="clnNoteMirror" aria-hidden="true"></div>
+                <textarea class="cln-note-area" id="clnNoteArea" placeholder="추가 안내를 적어 보세요" spellcheck="false"></textarea>
+              </div>
             </div>
           </div>
 
@@ -412,6 +456,15 @@
                 <button data-cmode="clean" class="on">🧹 청소</button>
                 <button data-cmode="duty">🙋 1인1역</button>
                 <button data-cmode="both">✨ 둘 다</button>
+              </div>
+            </div>
+
+            <div class="card cln-card cln-check-card">
+              <div class="cln-card-title">추가 안내 체크 <span class="sub">체크하면 아래 안내에 크게 떠요</span></div>
+              <div class="cln-checks" id="clnChecks"></div>
+              <div class="cln-check-add">
+                <input id="clnCheckInput" type="text" maxlength="24" placeholder="항목 추가 (예: 우산 챙기기)" autocomplete="off" aria-label="추가 안내 체크 항목">
+                <button id="clnCheckAdd" type="button" title="항목 추가" aria-label="항목 추가">＋</button>
               </div>
             </div>
 
@@ -460,16 +513,19 @@
 <div class="modal-root" id="modalRoot"></div>
 <div class="toast-root" id="toastRoot" aria-live="polite"></div>
 
-<script src="js/v110/util.js"></script>
-<script src="js/v110/audio.js"></script>
-<script src="js/v110/sprites.js"></script>
-<script src="js/v110/timer.js"></script>
-<script src="js/v110/checklist.js"></script>
-<script src="js/v110/board.js"></script>
-<script src="js/v110/notice.js"></script>
-<script src="js/v110/picker-r4.js?v=1.1.0-r4"></script>
-<script src="js/v110/clean.js"></script>
-<script src="js/v110/settings.js"></script>
-<script src="js/v110/app.js"></script>
+<script src="js/v120/util.js"></script>
+<script src="js/v120/audio.js"></script>
+<script src="js/v120/prewarn.js"></script>
+<script src="js/v120/sprites.js"></script>
+<script src="js/v120/timer.js"></script>
+<script src="js/v120/checklist.js"></script>
+<script src="js/v120/board.js"></script>
+<script src="js/v120/notice.js"></script>
+<script src="js/v120/drop-engine.js"></script>
+<script src="js/v120/drop-game.js"></script>
+<script src="js/v120/picker.js?v=1.2.0"></script>
+<script src="js/v120/clean.js"></script>
+<script src="js/v120/settings.js"></script>
+<script src="js/v120/app.js"></script>
 </body>
 </html>
