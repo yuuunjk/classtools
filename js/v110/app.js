@@ -55,7 +55,6 @@
     $$('.rail-item, .bn-item').forEach((b) => b.addEventListener('click', () => {
       CT.audio.unlock(); CT.audio.tick(); show(b.dataset.tab);
     }));
-    $('#railHome').addEventListener('click', () => { CT.audio.tick(); show('timer'); });
 
     // 소리 버튼 동기화
     CT.audio.onChange(() => CT.syncSoundButtons());

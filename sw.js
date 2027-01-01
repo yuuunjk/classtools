@@ -1,12 +1,12 @@
-/* 교실 도구 · classtools v1.1.0 r2 (3막 드라마 레이스 · 일러스트 트랙 · 룰렛 정렬)  (https://yuuunjk.github.io/classtools/)
+/* 교실 도구 · classtools v1.1.0 r3 (3막 드라마 레이스 · 일러스트 트랙 · 룰렛 정렬 · 24조각 룰렛 방사형 라벨)  (https://yuuunjk.github.io/classtools/)
    앱 껍데기(HTML·CSS·JS·폰트·정면 캐릭터 스프라이트·아이콘)는 캐시하고,
    화면(navigation)은 네트워크를 먼저 본다 → 새 버전을 올리면 다음에 열 때 바로 반영된다. */
-const CACHE = 'classtools-v1.1.0-r2';
+const CACHE = 'classtools-v1.1.0-r3';
 const ASSETS = [
   './',
   './index.html',
   './manifest.json',
-  './css/style-v110-r2.css',
+  './css/style-v110-r3.css',
   './js/v110/util.js',
   './js/v110/audio.js',
   './js/v110/sprites.js',
@@ -14,7 +14,7 @@ const ASSETS = [
   './js/v110/checklist.js',
   './js/v110/board.js',
   './js/v110/notice.js',
-  './js/v110/picker-r2.js',
+  './js/v110/picker-r3.js',
   './js/v110/clean.js',
   './js/v110/settings.js',
   './js/v110/app.js',

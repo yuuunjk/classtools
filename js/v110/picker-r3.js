@@ -1,10 +1,11 @@
-/* ═══ ⑤ 발표 뽑기 v1.1.0 r2 — 🙋 개인 뽑기 · 👥 모둠 뽑기(룰렛) · 🔢 모둠 순서(정면 달리기 + 스크롤 카메라 + 3막 드라마) ═══
+/* ═══ ⑤ 발표 뽑기 v1.1.0 r3 — 🙋 개인 뽑기 · 👥 모둠 뽑기(룰렛) · 🔢 모둠 순서(정면 달리기 + 스크롤 카메라 + 3막 드라마) ═══
    · 달리기: 100m 월드 + 스크롤 카메라 — 선두권을 따라가며 10m마다 거리 표식·점선·양옆 잔디/연석·깃발/콘/타이어가 위로 쏙쏙 흐름
    · 레인: 위 → 아래 세로 평행(2~8) · 정면 스프라이트(assets/racers_front) · 머리 위 풍선 번호
    · 막판 85~100m: 카메라가 결승선 뷰에서 멈추고(결승선 82% 높이) 체커기 결승선을 하나씩 밟고 통과
    · 완주: 나무 그루터기 ‘순위’ 시상대 중앙 블러 팝업 + 빵빠레 + 색종이
    · r2: 시나리오 3종(🔥 대역전 35% · ⚡ 엎치락뒤치락 35% · 👑 와이어 투 와이어 30%) 무작위 — LIVE 역전 팝·휙! 소리·막판 스퍼트 배지·⚡ 대역전 말풍선
-   · r2: 일러스트 트랙 질감·양옆 풍경·결승 리본, 룰렛 라벨 정중앙 정렬·모둠수 원탭·확대                 */
+   · r2: 일러스트 트랙 질감·양옆 풍경·결승 리본, 룰렛 라벨 정중앙 정렬·모둠수 원탭·확대
+   · r3: 방사형(24조각) 룰렛 라벨 회전 중심을 제자리(0, y)로 수정 — 전 조각 이름 1개씩·겹침 0·거꾸로 0 */
 (function () {
   const CT = window.CT;
   const $ = CT.$;
@@ -1095,9 +1096,15 @@
       /* 조각 k의 중심 각도 = -90° + k·seg. 라벨의 기준점(0, -r)은 이미 -90° 방향이므로 rotate(k·seg) */
       const label = it.label.length > 7 ? it.label.slice(0, 7) : it.label;
       if (radial) {
+        /* r3: 방사형 라벨 — 글자 회전 중심을 반드시 ‘제자리(0, y)’로 지정한다.
+           rotate(flip)만 쓰면 회전 중심이 원판 중심(0,0)이라 24조각처럼 ±90° 돌릴 때
+           글자가 반대쪽 반원으로 통째로 옮겨가 서로 겹친다(왼쪽 12조각 비는 버그).
+           k·seg(= 위쪽 0°부터 시계 방향)가 0~180°인 오른쪽 반원은 바깥쪽으로,
+           180~360°인 왼쪽 반원은 안쪽으로 읽게 뒤집어 거꾸로 보이는 이름 0(읽는 방향 항상 ±90° 이내). */
         const ang = ((k * seg) % 360 + 360) % 360;
-        const flip = (ang > 90 && ang < 270) ? -90 : 90; // 아래쪽 조각 글자는 뒤집어 읽기 편하게
-        html += `<g transform="rotate(${k * seg})"><text x="0" y="${(-R * 0.62).toFixed(1)}" text-anchor="middle" dominant-baseline="middle" font-size="${fs}" font-weight="700" fill="#4A3524" transform="rotate(${flip})" font-family="MapoHanareum, sans-serif">${CT.esc(label)}</text></g>`;
+        const flip = ang < 180 ? -90 : 90;
+        const ry = (-R * 0.62).toFixed(1);
+        html += `<g transform="rotate(${k * seg})"><text x="0" y="${ry}" text-anchor="middle" dominant-baseline="middle" font-size="${fs}" font-weight="700" fill="#4A3524" transform="rotate(${flip} 0 ${ry})" font-family="MapoHanareum, sans-serif">${CT.esc(label)}</text></g>`;
       } else {
         html += `<g transform="rotate(${k * seg})"><text x="0" y="${(-R * 0.6).toFixed(1)}" text-anchor="middle" dominant-baseline="middle" font-size="${fs}" font-weight="700" fill="#4A3524" font-family="MapoHanareum, sans-serif">${CT.esc(label)}</text></g>`;
       }
