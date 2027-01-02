@@ -809,6 +809,11 @@ body.focus-notice .nt-exit{display:block;position:fixed;top:12px;right:14px;z-in
 .pk-rank-row.r2 .rk{background:#B9B2A4;color:#fff}
 .pk-rank-row.r3{background:#FAEDE2}
 .pk-rank-row.r3 .rk{background:#D08A52;color:#fff}
+.pk-result-card.solo{width:min(460px,92vw);text-align:center;padding:18px 20px 16px}
+.pk-result-card.solo .pk-result-top{margin-bottom:0}
+.pk-result-card.solo .pk-result-hero{justify-content:center;background:none;border:0;box-shadow:none;padding:16px 6px 18px;margin:0}
+.pk-result-card.solo .pk-result-hero .prh-txt{font-size:clamp(40px,6.2vw,66px);font-weight:700;color:#8A4000;letter-spacing:-.02em;text-align:center;line-height:1.12}
+.pk-result-card.solo .pk-result-btns{justify-content:center}
 .pk-result-btns{display:flex;gap:8px;justify-content:flex-end;margin-top:14px}
 .pk-result-btns .btn{flex:0 0 auto}
 
@@ -919,7 +924,6 @@ body.focus-notice .nt-exit{display:block;position:fixed;top:12px;right:14px;z-in
 .card{background:var(--card);border:1px solid var(--line);border-radius:18px;box-shadow:var(--shadow-sm)}
 .cln-left{position:relative;display:flex;flex-direction:column;align-items:center;padding:10px 14px 8px;min-height:0;min-width:0;overflow:auto}
 .cln-left-head{display:flex;align-items:center;gap:8px;width:100%;flex:none;flex-wrap:wrap}
-.cln-ico{width:32px;height:32px;border-radius:10px;background:var(--amber-ll);border:1px solid var(--amber-edge);display:grid;place-items:center;font-size:17px;flex:none}
 .cln-left-head h2{font-size:19px;white-space:nowrap}
 .cln-full-btn{margin-left:auto}
 .cln-steps{display:flex;align-items:center;gap:6px;margin-top:8px;flex:none}
@@ -1932,7 +1936,6 @@ body.focus-timer .tm-ringwrap.sw-mode .tm-time{font-size:min(30vh, 20.5vw)}
 @keyframes tdBell{0%{transform:rotate(-10deg)}100%{transform:rotate(10deg)}}
 .tdone-title{font-size:clamp(38px,9.6vh,120px);font-weight:700;line-height:1.04;color:#C42C10;letter-spacing:-.03em;text-shadow:0 3px 0 #fff;white-space:nowrap}
 .tdone-sub{font-size:clamp(17px,3vh,38px);font-weight:700;color:#5B3A1A;line-height:1.25;word-break:keep-all}
-.tdone-tap{font-size:clamp(12px,1.8vh,18px);font-weight:700;color:#9B7550;margin-top:clamp(2px,.6vh,6px)}
 
 /* ───── 🖥️ 화면 탭 ───── */
 .scr-wrap{position:absolute;inset:0;display:flex;flex-direction:column;padding:10px 12px 10px;gap:8px}
@@ -2175,16 +2178,20 @@ body.focus-memo .mm-exit{
 .rail-sep{width:42px;height:1px;background:var(--line2);border-radius:2px;flex:none;margin:0 0 1px}
 .rail-set{margin-top:0;width:38px;height:38px;font-size:17px}
 .rail-off{
-  width:64px;padding:7px 2px 6px;border-radius:15px;display:flex;flex-direction:column;align-items:center;gap:2px;
-  background:linear-gradient(180deg,#40382E,#2A241D);border:1.5px solid #17130F;color:#FFF1CC;
-  box-shadow:0 3px 8px rgba(30,20,10,.22);transition:transform .08s, background .15s;flex:none;
+  width:64px;padding:6px 2px 5px;border-radius:15px;display:flex;flex-direction:column;align-items:center;gap:2px;
+  background:linear-gradient(180deg,#F4F2FC 0%,#E4E7F6 100%);border:1.5px solid #C6CBE6;color:#3E4A6B;
+  box-shadow:0 2px 6px rgba(70,80,130,.16), inset 0 1px 0 rgba(255,255,255,.8);transition:transform .08s, background .15s, border-color .15s;flex:none;
 }
-.rail-off:hover{background:linear-gradient(180deg,#4C4236,#312A22)}
+.rail-off:hover{background:linear-gradient(180deg,#EEECFB 0%,#DBDFF4 100%)}
 .rail-off:active{transform:translateY(1px)}
-.ro-ico{font-size:18px;line-height:1;font-weight:700}
+.rail-off.is-on{background:linear-gradient(180deg,#FFF2CC 0%,#FFE19A 100%);border-color:var(--amber-edge);color:#6E4304}
+.ro-ico{font-size:19px;line-height:1;font-weight:700}
 .ro-lbl{font-size:9.5px;line-height:1.1;font-weight:700;letter-spacing:-.04em;white-space:nowrap}
-.bn-off .bn-ico{font-size:17px;line-height:1;color:#5B452C;font-weight:700}
-.bn-off .bn-lbl{color:#6B5540}
+.bn-off{background:linear-gradient(180deg,#F4F2FC 0%,#E4E7F6 100%);border:1.5px solid #C6CBE6}
+.bn-off.is-on{background:linear-gradient(180deg,#FFF2CC,#FFE19A);border-color:var(--amber-edge)}
+.bn-off .bn-ico{font-size:17px;line-height:1;font-weight:700}
+.bn-off .bn-lbl{color:#44506F;font-weight:700}
+.bn-off.is-on .bn-lbl{color:#6E4304}
 .bn-off:active{transform:translateY(1px)}
 
 /* ② 화면 — 점심 · 하교 특별 화면 공통 틀 */

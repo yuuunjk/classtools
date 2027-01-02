@@ -4,16 +4,18 @@
    · 점심 화면 개편(시계 + 제목 표시 타이머 · NEIS 급식 메뉴 · 공지사항) + 설정 → 🍱 급식 (NEIS 학교 검색·키)
    · 🏃 우당탕탕 달리기 — 사용자가 새로 짠 게임(race/index.html + art/)을 앱 안에 내장, 현재 필터 명단 자동 주입
      · r1(내부 캐시만 classtools-v1.6.0-r1): 우당탕탕 달리기 최종 zip 교체 — 트랙 라벨은 번호만, 실시간 순위 명단은 번호+이름. 화면 버전은 v1.6.0 그대로
+     · r2(내부 캐시만 classtools-v1.6.0-r2): 모둠 룰렛 막판 감속·뽑힌 모둠 제외·🎉 5모둠! 결과 · 동물 달리기/자동차 레이싱 mp3 BGM(assets/audio/*.mp3, 런타임 캐시)·레이싱 엔진음 · 정글 드롭 좌우 밸런스·등수 팝업 빵빠레 1회 · 청소/종료 오버레이 문구 정리 · ⏸️/▶️ 화면 끄기 버튼 · 우당탕탕 달리기 zip 재교체(진행 바 제거·자연스러운 결승 마무리)
    · ↻ 끌어내려 새로고침 (모바일·태블릿 PWA)
    앱 껍데기(HTML·CSS·JS·폰트·캐릭터 스프라이트·아이콘·race/index.html)는 캐시하고, 화면(navigation)은 네트워크를 먼저 본다.
-   race/art/* (PNG 7장 + mp3, 약 16MB)는 install 때 미리 받지 않고 — 처음 열 때 받아 런타임 캐시(cache-first)에 둔다.
+   race/art/* (PNG 7장 + mp3, 약 16MB)와 assets/audio/*.mp3 (동물 달리기·자동차 레이싱 BGM, 약 1.6MB)는 install 때 미리 받지 않고 —
+  처음 열 때 받아 런타임 캐시(cache-first)에 둔다. (mp3 는 <audio> 가 Range 요청을 보내므로 통째로 받아 캐시에 저장한다)
 
    버전 안전장치 (v1.4.0-r1 부터 유지):
    - JS·CSS 경로를 js/v160/ · css/style-v160.css 로 옮겼다. 예전 서비스워커는 ignoreSearch 캐시 매칭을 써서
      같은 경로의 옛 JS를 새 HTML에 물려줄 수 있으므로, 경로 자체를 바꿔 구 캐시 혼합을 원천 차단한다.
    - activate 때 새 버전을 모든 창에 알리고(ct-sw-activated), index.html 안전장치가 버전이 다르면 한 번 새로고침한다.
    - 같은 출처 정적 파일은 쿼리까지 정확히 맞는 캐시만 사용(오프라인일 때만 쿼리 무시 재조회). */
-const CACHE = 'classtools-v1.6.0-r1';
+const CACHE = 'classtools-v1.6.0-r2';
 const ASSETS = [
   './',
   './index.html',
@@ -124,10 +126,13 @@ self.addEventListener('fetch', (e) => {
   // v1.4.0-r1~ 유지: 새 버전 쿼리(?v=1.6.0)와 다른 옛 항목은 절대 쓰지 않는다.
   //            네트워크도 실패한 오프라인일 때만 같은 캐시 안에서 쿼리를 무시하고 찾아 본다.
   // race/art/* 처럼 무거운 자산도 이 경로로 처음 한 번만 받아 캐시에 남는다(그 뒤엔 cache-first).
+  const isAudio = /\.mp3$/i.test(url.pathname);
   e.respondWith(
     caches.match(req).then((hit) => {
       if (hit) return hit;
-      return fetch(req).then((res) => {
+      /* mp3 는 <audio> 가 Range(bytes=…) 요청을 보내 206 으로 오므로, 처음 한 번은 통째(200)로 받아 캐시에 남긴다 */
+      const net = (isAudio && req.headers.has('range')) ? fetch(req.url) : fetch(req);
+      return net.then((res) => {
         if (res && res.status === 200 && res.type === 'basic') {
           const copy = res.clone();
           caches.open(CACHE).then((c) => c.put(req, copy)).catch(() => {});

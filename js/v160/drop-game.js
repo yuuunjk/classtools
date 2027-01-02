@@ -15,7 +15,7 @@
     dims: { cw: 0, ch: 0, dpr: 1, mw: 0, mh: 0 },
     fx: [], confetti: [], confettiRun: 0,
     imgs: {}, fontsReady: false, cb: null,
-    winner: null, resultOpen: false, resultTimer: 0, finalHold: 0, bgmTension: false,
+    winner: null, resultOpen: false, resultTimer: 0, finalHold: 0, bgmTension: false, fanfareDone: false,
     lastRankKey: '', lastRankAt: 0, lastLiveKey: '',
     snd: { bumper: -9, block: -9, ramp: -9, splash: -9, ding: -9 },
     mapStatic: null, mapKey: '',
@@ -1108,9 +1108,9 @@
         addSparks(ev.x, ev.y, 6, ['#E9FAFF', '#B9ECFF', '#FFFFFF'], 200);
         if (sndOk('splash', 0.1)) CT.audio.splash();
       } else if (ev.type === 'winner') {
+        /* v1.6.0 r2: 1등이 결승선(물 통과)을 지나는 순간에는 빵빠레·색종이를 터뜨리지 않는다 —
+           빵빠레는 최종 등수 팝업이 뜰 때 showResult() 에서 딱 한 번. */
         D.winner = ev.ball;
-        burstConfettiScreen(120);
-        CT.audio.fanfare();
         els.liveTxt.textContent = `🏆 1위 ${ev.ball.name}!`;
         if (D.cb && D.cb.onWinner) D.cb.onWinner(ev.ball);
       } else if (ev.type === 'finish') {
@@ -1125,7 +1125,7 @@
   function start() {
     if (D.status !== 'idle' || !D.engine || !D.pool.length) return false;
     hideResult();
-    D.fx = []; D.confetti = []; D.winner = null; D.lastRankKey = '';
+    D.fx = []; D.confetti = []; D.winner = null; D.lastRankKey = ''; D.fanfareDone = false;
     CT.audio.unlock();
     D.engine.start();
     D.status = 'running';
@@ -1191,7 +1191,7 @@
     stopRun();
     hideResult(true);
     D.pool = (pool || []).slice(); D.badge = badge || '';
-    D.fx = []; D.confetti = []; D.winner = null; D.finalHold = 0; D.status = 'idle'; D.lastRankKey = ''; D.lastLiveKey = ''; D.bgmTension = false;
+    D.fx = []; D.confetti = []; D.winner = null; D.finalHold = 0; D.status = 'idle'; D.lastRankKey = ''; D.lastLiveKey = ''; D.bgmTension = false; D.fanfareDone = false;
     D.engine = D.pool.length ? DE.createEngine(D.pool) : null;
     if (els.badge) els.badge.textContent = D.badge;
     if (els.rankCnt) els.rankCnt.textContent = D.pool.length + '명';
@@ -1211,7 +1211,7 @@
     stopRun(); hideResult(true);
     D.status = 'idle';
     D.engine = D.pool.length ? DE.createEngine(D.pool) : null;
-    D.fx = []; D.confetti = []; D.winner = null; D.finalHold = 0; D.lastRankKey = ''; D.lastLiveKey = '';
+    D.fx = []; D.confetti = []; D.winner = null; D.finalHold = 0; D.lastRankKey = ''; D.lastLiveKey = ''; D.fanfareDone = false;
     D.cam.init = false; snapCamera();
     if (els.rankCnt) els.rankCnt.textContent = D.pool.length + '명';
     els.liveTxt.textContent = D.pool.length ? '출발을 기다리는 중!' : '이 조건에 맞는 학생이 없어요';
@@ -1274,7 +1274,11 @@
     els.result.querySelectorAll('[data-drclose]').forEach((b) => b.addEventListener('click', () => { CT.audio.tick(); hideResult(); if (D.status === 'idle') draw(); }));
     const again = els.result.querySelector('[data-dragain]');
     if (again) again.addEventListener('click', () => { CT.audio.tick(); hideResult(true); restartWithFreshPool(); });
-    if (done) requestAnimationFrame(() => resConfetti(els.result.querySelector('.res-fx'), 170));
+    if (done) {
+      /* 🎺 최종 등수 팝업이 뜰 때 빵빠레가 딱 한 번만 — 중복·연속 재생 금지(fanfareDone) */
+      if (!D.fanfareDone) { D.fanfareDone = true; try { CT.audio.fanfare(); } catch (e) {} }
+      requestAnimationFrame(() => resConfetti(els.result.querySelector('.res-fx'), 170));
+    }
   }
   function resConfetti(canvas, count) {
     if (!canvas) return;

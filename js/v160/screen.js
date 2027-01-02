@@ -3,7 +3,7 @@
    · 아침·수업 중·쉬는시간·청소: 현재 시각(오전/오후 12시간) + 큰 제목 + 번호별 안내 문구를 바로 눌러 수정
    · 점심: lunch.js (시계 + 제목 표시 타이머 · NEIS 급식 메뉴 · 공지사항)
    · 하교: dismiss.js (인사 문구 + 요일별 하교 방법 카드 + 준비물 체크)
-   · ⏻ 화면 끄기 — 왼쪽 세로 독 맨 아래(폰은 하단 탭바 맨 오른쪽) 버튼 · 전체 블랙아웃, 아무 곳이나 누르거나 Esc 로 즉시 복귀
+   · ⏸️ 화면 끄기 / ▶️ 화면 켜기 — 왼쪽 세로 독 맨 아래(폰은 하단 탭바 맨 오른쪽) 버튼 · 전체 블랙아웃, 아무 곳이나 누르거나 Esc 로 즉시 복귀
    · 학급일지 연동 없음 — 이 기기의 화면 문구만 저장한다. */
 (function () {
   const CT = window.CT;
@@ -139,14 +139,29 @@
     st.items.splice(i, 1); save(); renderItems(); CT.audio.tick();
   }
 
-  /* ── ⏻ 화면 끄기 (블랙아웃) — 왼쪽 세로 독 맨 아래 · 폰 하단 탭바 맨 오른쪽 ── */
+  /* ── ⏸️ 화면 끄기 / ▶️ 화면 켜기 (블랙아웃) — 왼쪽 세로 독 맨 아래 · 폰 하단 탭바 맨 오른쪽 ──
+     v1.6.0 r2: 단색 ⏻ 대신 컬러 이모지로 온·오프를 대칭 표현한다 (평소 ⏸️ 화면 끄기 ↔ 꺼진 동안 ▶️ 화면 켜기) */
+  function setOffLabels(off) {
+    [els.railOff, els.bnOff].forEach((b) => {
+      if (!b) return;
+      const ico = b.querySelector('.ro-ico, .bn-ico');
+      const lbl = b.querySelector('.ro-lbl, .bn-lbl');
+      if (ico) ico.textContent = off ? '▶️' : '⏸️';
+      if (lbl) lbl.textContent = off ? '화면 켜기' : '화면 끄기';
+      b.classList.toggle('is-on', !!off);
+      b.setAttribute('aria-label', off ? '화면 켜기' : '화면 끄기');
+      b.title = off ? '화면 켜기 — 누르면 화면이 다시 켜져요' : '화면 끄기 — 누르면 화면이 꺼지고, 아무 곳이나 누르면 다시 켜져요';
+    });
+  }
   function blackOn() {
     if (!els.black) return;
     els.black.hidden = false;
     document.body.classList.add('scr-off');
+    setOffLabels(true);
     try { els.black.focus({ preventScroll: true }); } catch (e) {}
   }
   function blackOff() {
+    setOffLabels(false);
     if (!els.black || els.black.hidden) return;
     els.black.hidden = true;
     document.body.classList.remove('scr-off');

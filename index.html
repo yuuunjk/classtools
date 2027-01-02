@@ -19,7 +19,7 @@
    HTML·CSS·JS가 항상 같은 버전으로 맞춰지게 한다. (구 캐시와 새 HTML이 섞여 빈 화면이 되는 것 방지) */
 (function () {
   if (!('serviceWorker' in navigator)) return;
-  var BUILD = 'classtools-v1.6.0-r1', reloading = false;
+  var BUILD = 'classtools-v1.6.0-r2', reloading = false;
   navigator.serviceWorker.addEventListener('message', function (e) {
     var d = e.data || {};
     if (d.type === 'ct-sw-activated' && d.cache && d.cache !== BUILD && !reloading) {
@@ -46,7 +46,7 @@
     </nav>
     <span class="rail-sep" aria-hidden="true"></span>
     <button class="rail-set" id="btnSettings" title="설정" aria-label="설정">⚙️</button>
-    <button class="rail-off" id="railOff" type="button" title="화면 끄기 — 누르면 화면이 꺼지고, 아무 곳이나 누르면 다시 켜져요" aria-label="화면 끄기"><span class="ro-ico" aria-hidden="true">⏻</span><span class="ro-lbl">화면 끄기</span></button>
+    <button class="rail-off" id="railOff" type="button" title="화면 끄기 — 누르면 화면이 꺼지고, 아무 곳이나 누르면 다시 켜져요" aria-label="화면 끄기"><span class="ro-ico" aria-hidden="true">⏸️</span><span class="ro-lbl">화면 끄기</span></button>
   </aside>
 
   <!-- ───── 오른쪽 메인 ───── -->
@@ -397,7 +397,7 @@
                   <button type="button" data-gc="7">7</button>
                   <button type="button" data-gc="8">8</button>
                 </div>
-                <button class="pk-toggle" id="pkExcludeW" hidden>이미 뽑힌 학생 제외 <b>OFF</b></button>
+                <button class="pk-toggle" id="pkExcludeW" hidden>뽑힌 모둠 제외 <b>OFF</b></button>
                 <div class="pk-live pk-live-wheel"><span class="live-dot"></span><span class="live-lbl">LIVE</span><span class="live-sep">│</span><span class="live-txt" id="pkWheelLiveTxt">룰렛을 돌려 볼까요?</span></div>
               </div>
               <div class="wheel-area">
@@ -450,7 +450,6 @@
         <div class="cln-wrap">
           <div class="cln-left card">
             <div class="cln-left-head">
-              <span class="cln-ico">🧹</span>
               <span class="pw-slot cln-prewarn" id="clnPrewarn"></span>
               <button class="pill-btn cln-full-btn" id="clnFull">⛶ 전체 화면</button>
             </div>
@@ -630,7 +629,7 @@
     <button class="bn-item" data-tab="pick"><span class="bn-ico">🎲</span><span class="bn-lbl">발표 뽑기</span></button>
     <button class="bn-item" data-tab="clean"><span class="bn-ico">🧹</span><span class="bn-lbl">청소·역할</span></button>
     <button class="bn-item" data-tab="screen"><span class="bn-ico">🖥️</span><span class="bn-lbl">화면</span></button>
-    <button class="bn-off" id="bnOff" type="button" title="화면 끄기" aria-label="화면 끄기"><span class="bn-ico" aria-hidden="true">⏻</span><span class="bn-lbl">화면 끄기</span></button>
+    <button class="bn-off" id="bnOff" type="button" title="화면 끄기" aria-label="화면 끄기"><span class="bn-ico" aria-hidden="true">⏸️</span><span class="bn-lbl">화면 끄기</span></button>
   </nav>
 </div>
 
@@ -646,7 +645,6 @@
     <div class="tdone-bell">⏰</div>
     <div class="tdone-title">시간 종료!</div>
     <div class="tdone-sub" id="timerDoneSub">활동 시간이 끝났어요!</div>
-    <div class="tdone-tap">화면을 누르면 닫혀요</div>
   </div>
 </div>
 
