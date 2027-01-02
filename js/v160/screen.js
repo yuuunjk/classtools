@@ -3,7 +3,8 @@
    · 아침·수업 중·쉬는시간·청소: 현재 시각(오전/오후 12시간) + 큰 제목 + 번호별 안내 문구를 바로 눌러 수정
    · 점심: lunch.js (시계 + 제목 표시 타이머 · NEIS 급식 메뉴 · 공지사항)
    · 하교: dismiss.js (인사 문구 + 요일별 하교 방법 카드 + 준비물 체크)
-   · ⏸️ 화면 끄기 / ▶️ 화면 켜기 — 왼쪽 세로 독 맨 아래(폰은 하단 탭바 맨 오른쪽) 버튼 · 전체 블랙아웃, 아무 곳이나 누르거나 Esc 로 즉시 복귀
+   · ⏸️ 화면 끄기 — 왼쪽 세로 독 맨 아래(폰은 하단 탭바 맨 오른쪽) 버튼 · 전체 블랙아웃
+   · 블랙아웃 중에는 순수 검은 화면 좌하단에 `화면 켜기` 버튼 하나만 — 버튼 클릭(또는 Esc·Space·Enter)으로만 복귀 (검은 영역 탭으로는 꺼지지 않음)
    · 학급일지 연동 없음 — 이 기기의 화면 문구만 저장한다. */
 (function () {
   const CT = window.CT;
@@ -139,32 +140,25 @@
     st.items.splice(i, 1); save(); renderItems(); CT.audio.tick();
   }
 
-  /* ── ⏸️ 화면 끄기 / ▶️ 화면 켜기 (블랙아웃) — 왼쪽 세로 독 맨 아래 · 폰 하단 탭바 맨 오른쪽 ──
-     v1.6.0 r2: 단색 ⏻ 대신 컬러 이모지로 온·오프를 대칭 표현한다 (평소 ⏸️ 화면 끄기 ↔ 꺼진 동안 ▶️ 화면 켜기) */
-  function setOffLabels(off) {
-    [els.railOff, els.bnOff].forEach((b) => {
-      if (!b) return;
-      const ico = b.querySelector('.ro-ico, .bn-ico');
-      const lbl = b.querySelector('.ro-lbl, .bn-lbl');
-      if (ico) ico.textContent = off ? '▶️' : '⏸️';
-      if (lbl) lbl.textContent = off ? '화면 켜기' : '화면 끄기';
-      b.classList.toggle('is-on', !!off);
-      b.setAttribute('aria-label', off ? '화면 켜기' : '화면 끄기');
-      b.title = off ? '화면 켜기 — 누르면 화면이 다시 켜져요' : '화면 끄기 — 누르면 화면이 꺼지고, 아무 곳이나 누르면 다시 켜져요';
-    });
-  }
+  /* ── ⏸️ 화면 끄기 (블랙아웃) — 왼쪽 세로 독 맨 아래 · 폰 하단 탭바 맨 오른쪽 ──
+     v1.6.0 r6: 꺼진 동안 순수 검은 화면 위에 좌하단 `화면 켜기` 버튼 하나만 남긴다.
+     독의 #railOff / #bnOff 는 평소 그대로 ⏸️ 화면 끄기 (블랙아웃 중에는 오버레이가 위를 덮는다).
+     검은 영역을 눌러도 켜지지 않고 버튼 클릭 또는 Esc · Space · Enter 로만 복귀한다. */
+  let offReturn = null;   // 블랙아웃을 연 버튼 (해제 시 포커스 되돌리기)
   function blackOn() {
     if (!els.black) return;
+    const a = document.activeElement;
+    offReturn = a && a !== document.body ? a : null;
     els.black.hidden = false;
     document.body.classList.add('scr-off');
-    setOffLabels(true);
-    try { els.black.focus({ preventScroll: true }); } catch (e) {}
+    try { (els.blackOn || els.black).focus({ preventScroll: true }); } catch (e) {}
   }
   function blackOff() {
-    setOffLabels(false);
     if (!els.black || els.black.hidden) return;
     els.black.hidden = true;
     document.body.classList.remove('scr-off');
+    const r = offReturn; offReturn = null;
+    if (r && r.focus && document.contains(r)) { try { r.focus({ preventScroll: true }); } catch (e) {} }
   }
 
   function init() {
@@ -172,7 +166,7 @@
       tabs: $('#scrTabs'), stage: $('#scrStage'), screen: $('#scrScreen'),
       clockCol: $('#scrClockCol'), msgCol: $('#scrMsgCol'), lunch: $('#scrLunch'), home: $('#scrHome'),
       date: $('#scrDate'), clock: $('#scrClock'), ampm: $('#scrAmpm'), hm: $('#scrHm'), chip: $('#scrChip'),
-      title: $('#scrTitle'), items: $('#scrItems'), add: $('#scrAdd'), black: $('#scrBlack'),
+      title: $('#scrTitle'), items: $('#scrItems'), add: $('#scrAdd'), black: $('#scrBlack'), blackOn: $('#scrBlackOn'),
       railOff: $('#railOff'), bnOff: $('#bnOff')
     };
     load();
@@ -199,17 +193,16 @@
       host.addEventListener('keydown', onEditKey);
       host.addEventListener('paste', onEditPaste);
     }
-    if (els.off) els.off.addEventListener('click', () => { CT.audio.unlock(); CT.audio.tick(); blackOn(); });
     [els.railOff, els.bnOff].forEach((b) => { if (b) b.addEventListener('click', () => { CT.audio.unlock(); CT.audio.tick(); blackOn(); }); });
-    if (els.black) els.black.addEventListener('pointerdown', (e) => { e.preventDefault(); blackOff(); });
+    if (els.blackOn) els.blackOn.addEventListener('click', () => { CT.audio.tick(); blackOff(); });
     document.addEventListener('keydown', (e) => {
-      if (e.key === 'Escape' && els.black && !els.black.hidden) { e.preventDefault(); blackOff(); }
+      if (!els.black || els.black.hidden) return;
+      if (e.key === 'Escape' || e.key === ' ' || e.key === 'Spacebar' || e.key === 'Enter') { e.preventDefault(); blackOff(); }
     });
   }
 
   function onShow() {
     S.visible = true;
-    blackOff();
     renderTabs(); renderScreen();
     clearInterval(S.clockTimer);
     S.clockTimer = setInterval(tickClock, 1000);

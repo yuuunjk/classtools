@@ -20,7 +20,7 @@
    HTML·CSS·JS가 항상 같은 버전으로 맞춰지게 한다. (구 캐시와 새 HTML이 섞여 빈 화면이 되는 것 방지) */
 (function () {
   if (!('serviceWorker' in navigator)) return;
-  var BUILD = 'classtools-v1.6.0-r5', reloading = false;
+  var BUILD = 'classtools-v1.6.0-r6', reloading = false;
   navigator.serviceWorker.addEventListener('message', function (e) {
     var d = e.data || {};
     if (d.type === 'ct-sw-activated' && d.cache && d.cache !== BUILD && !reloading) {
@@ -46,8 +46,8 @@
       <button class="rail-item" data-tab="screen"><span class="ri-ico">🖥️</span><span class="ri-lbl">화면</span></button>
     </nav>
     <span class="rail-sep" aria-hidden="true"></span>
-    <button class="rail-set" id="btnSettings" title="설정" aria-label="설정">⚙️</button>
-    <button class="rail-off" id="railOff" type="button" title="화면 끄기 — 누르면 화면이 꺼지고, 아무 곳이나 누르면 다시 켜져요" aria-label="화면 끄기"><span class="ro-ico" aria-hidden="true">⏸️</span><span class="ro-lbl">화면 끄기</span></button>
+    <button class="rail-item rail-set" id="btnSettings" type="button" title="설정" aria-label="설정"><span class="ri-ico" aria-hidden="true">⚙️</span><span class="ri-lbl">설정</span></button>
+    <button class="rail-off" id="railOff" type="button" title="화면 끄기 — 누르면 화면이 꺼져요" aria-label="화면 끄기"><span class="ro-ico" aria-hidden="true">⏸️</span><span class="ro-lbl">화면 끄기</span></button>
   </aside>
 
   <!-- ───── 오른쪽 메인 ───── -->
@@ -55,7 +55,6 @@
     <header class="topbar">
       <div class="tb-right">
         <button class="date-pill" id="datePill" title="오늘 알림장 보기">📅 <span id="datePillTxt">1월 1일 (금)</span></button>
-        <button class="icon-btn tb-set" id="btnSettingsM" title="설정" aria-label="설정">⚙️</button>
       </div>
     </header>
 
@@ -564,8 +563,8 @@
                   <div class="lu-timer" id="luTimer">
                     <div class="lu-t-title" id="luTitle" contenteditable="true" spellcheck="false" role="textbox" aria-label="점심시간 타이머 제목 (눌러서 고치기)" data-ph="타이머 제목을 써 넣으세요"></div>
                     <div class="lu-t-chips" id="luChips" role="group" aria-label="타이머 제목 빠른 선택">
-                      <button type="button" data-lpreset="meal">🍽️ 밥 먹는 시간</button>
-                      <button type="button" data-lpreset="clean">🧹 정리 시간</button>
+                      <button type="button" data-lpreset="meal" aria-label="밥 먹는 시간" title="밥 먹는 시간">🍽️</button>
+                      <button type="button" data-lpreset="clean" aria-label="정리 시간" title="정리 시간">🧹</button>
                     </div>
                     <div class="lu-t-clock">
                       <div class="lu-t-digits" id="luDigits" hidden><span id="luMinTxt">15</span><span class="lu-colon">:</span><span id="luSecTxt">00</span></div>
@@ -573,7 +572,6 @@
                         <input class="lu-num" id="luMin" type="text" inputmode="numeric" pattern="[0-9]*" maxlength="2" aria-label="분" autocomplete="off" placeholder="00" value="15">
                         <span class="lu-colon">:</span>
                         <input class="lu-num" id="luSec" type="text" inputmode="numeric" pattern="[0-9]*" maxlength="2" aria-label="초" autocomplete="off" placeholder="00" value="00">
-                        <span class="lu-unit">분 : 초</span>
                       </div>
                     </div>
                     <div class="lu-t-btns">
@@ -630,13 +628,17 @@
     <button class="bn-item" data-tab="pick"><span class="bn-ico">🎲</span><span class="bn-lbl">발표 뽑기</span></button>
     <button class="bn-item" data-tab="clean"><span class="bn-ico">🧹</span><span class="bn-lbl">청소·역할</span></button>
     <button class="bn-item" data-tab="screen"><span class="bn-ico">🖥️</span><span class="bn-lbl">화면</span></button>
-    <button class="bn-off" id="bnOff" type="button" title="화면 끄기" aria-label="화면 끄기"><span class="bn-ico" aria-hidden="true">⏸️</span><span class="bn-lbl">화면 끄기</span></button>
+    <button class="bn-item bn-set" id="bnSettings" type="button" title="설정" aria-label="설정"><span class="bn-ico" aria-hidden="true">⚙️</span><span class="bn-lbl">설정</span></button>
+    <button class="bn-off" id="bnOff" type="button" title="화면 끄기 — 누르면 화면이 꺼져요" aria-label="화면 끄기"><span class="bn-ico" aria-hidden="true">⏸️</span><span class="bn-lbl">화면 끄기</span></button>
   </nav>
 </div>
 
-<!-- 화면 끄기 — 전체 블랙아웃 (아무 곳이나 누르거나 Esc 로 복귀) -->
-<div class="scr-black" id="scrBlack" hidden role="button" tabindex="-1" aria-label="화면이 꺼졌어요 — 누르면 다시 켜져요">
-  <span class="scr-black-dot"></span>
+<!-- 화면 끄기 — 전체 블랙아웃 (좌하단 `화면 켜기` 버튼 하나만 · 버튼 클릭 또는 Esc·Space 로 복귀) -->
+<div class="scr-black" id="scrBlack" hidden role="dialog" aria-modal="true" aria-label="화면이 꺼졌어요">
+  <button class="scr-black-on" id="scrBlackOn" type="button" aria-label="화면 켜기" title="화면 켜기">
+    <svg class="sbo-ico" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M12 2.4v9.4"/><path d="M16.75 6.45a8.5 8.5 0 1 1-9.5 0"/></svg>
+    <span class="sbo-lbl">화면 켜기</span>
+  </button>
 </div>
 
 <!-- ⏰ 타이머 종료 — 교실용 큰 시각 알림 (누르면 닫힘) -->

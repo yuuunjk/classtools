@@ -2,7 +2,8 @@
    · 요일별(월~금) 하교 방법(🚪 정문 · 🏠 돌봄교실 · 🌱 늘봄교실 · 🎨 방과후교실 + 자유 추가)마다
      학생 이름과 세부 태그(예: 한지호 (영어A, 미술))를 설정 → 하교 에서 요일별로 편집한다.
    · 화면 → 하교: 큰 인사 문구 + 하교 방법별 흰 카드(색 배지·인원수·이름·태그 칩) + 준비물 체크 칩
-   · 인사 문구와 준비물 칩은 화면에서 눌러 바로 고치고, 모든 설정은 localStorage(ct_dismiss_v1)에 자동 저장
+   · 인사 문구는 설정 → 🎒 하교 에서도 바꾸고(모든 요일 공용 · 기본값 `오늘도 수고했어요!` · 비우면 화면에서 숨김),
+     화면에서 눌러 바로 고치기도 된다. 준비물 칩은 화면에서 편집 · 모든 설정은 localStorage(ct_dismiss_v1)에 자동 저장
    · 기본은 오늘 요일(주말이면 월요일 미리보기) · 오른쪽 위 월~금 칩으로 다른 요일 미리보기
    · 학급일지 연동 없음 — 이 기기의 설정만 저장한다. */
 (function () {
@@ -17,7 +18,7 @@
     { key: 'fri', label: '금', full: '금요일' }
   ];
   const COLORS = ['#4A9BE8', '#E8A33D', '#45B27A', '#E0728E', '#8B7AD8', '#3AAFA9', '#E8794A', '#7D8CA3'];
-  const DEFAULT_GREETING = '오늘도 수고했어요! 조심히 하교하세요';
+  const DEFAULT_GREETING = '오늘도 수고했어요!';
   const DEFAULT_PREP = ['책상 속 비우기', '의자 넣기', '알림장·물병 챙기기'];
   const MAX_PREP = 6;
   const MAX_METHODS = 8;
@@ -122,7 +123,8 @@
       days[dk.key] = {};
       methods.forEach((m) => { days[dk.key][m.id] = src ? normMembers(src[m.id]) : (def.days[dk.key][m.id] ? clone(def.days[dk.key][m.id]) : []); });
     });
-    const greeting = typeof saved.greeting === 'string' && saved.greeting.trim() ? cleanLine(saved.greeting, 80) : def.greeting;
+    /* v1.6.0 r6: 저장된 문구가 빈 문자열이면 ‘비움(= 화면에서 숨김)’ 으로 존중한다. greeting 키가 아예 없을 때만 기본값 */
+    const greeting = (saved.greeting === undefined) ? def.greeting : cleanLine(saved.greeting, 80);
     let prep;
     if (Array.isArray(saved.prep)) prep = saved.prep.map((t) => cleanLine(t, 24)).filter(Boolean).slice(0, MAX_PREP);
     else prep = def.prep.slice();
@@ -173,7 +175,11 @@
   function renderGreet() {
     if (!els.greet) return;
     if (document.activeElement === els.greet) return;
-    if (els.greet.textContent !== S.data.greeting) els.greet.textContent = S.data.greeting;
+    const g = cleanLine(S.data.greeting, 80);
+    /* 비워 두면 화면 → 하교 에서 인사 문구를 숨긴다 (설정에서 다시 넣거나 기본값 버튼) */
+    els.greet.hidden = !g;
+    if (!g) { if (els.greet.textContent) els.greet.textContent = ''; return; }
+    if (els.greet.textContent !== g) els.greet.textContent = g;
   }
   function renderCards() {
     if (!els.cards) return;
@@ -230,6 +236,7 @@
     const v = cleanLine(els.greet.textContent, 80);
     S.data.greeting = v; flushSave();
     if (els.greet.textContent !== v) els.greet.textContent = v;
+    els.greet.hidden = !v;   // 다 지우고 나가면 인사 문구를 숨긴다
   }
   function onPrepInput(e) {
     const el = e.target.closest ? e.target.closest('.sh-prep-t') : null;
@@ -317,7 +324,7 @@
 
   CT.dismiss = {
     init, onShow, onHide, commit, render,
-    todayKey: todayDayKey, dayFull,
+    todayKey: todayDayKey, dayFull, DEFAULT_GREETING,
     util: { DAYS, COLORS, parseMembersText, membersToText, normMembers, hexA, defaultData },
     get data() { if (!S.data) load(); syncFresh(); return S.data; },
     get day() { return S.day; },

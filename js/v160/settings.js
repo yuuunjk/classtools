@@ -1,6 +1,7 @@
 /* ═══ ⚙️ 설정 — 👥 학생 명단 · 🎒 하교 · 🍱 급식 (v1.6.0) ═══
    · 학생 명단: 번호·이름·성별, 번호만 보기, 효과음 (이 기기에만 저장)
-   · 하교: 월~금 요일별 하교 방법(정문·돌봄교실·늘봄교실·방과후교실 + 추가/이름·아이콘·색·삭제)과
+   · 하교: 하교 인사 문구(모든 요일 공용 · 기본값 `오늘도 수고했어요!` · 비우면 화면에서 숨김)
+          + 월~금 요일별 하교 방법(정문·돌봄교실·늘봄교실·방과후교실 + 추가/이름·아이콘·색·삭제)과
           학생 명단·세부 태그 편집 — 바로 저장되고 화면 → 하교 에 즉시 반영
    · 급식: NEIS 학교 검색(교육청·학교 코드)과 NEIS API 키(선택) — 바로 저장, 오늘 급식을 미리 보여 준다 */
 (function () {
@@ -73,6 +74,13 @@
     const day = D.days[dDay] || {};
     const roster = Array.from(new Set((CT.getStudents() || []).map((n, i) => String(n == null ? '' : n).trim() || `학생${i + 1}`)));
     box.innerHTML =
+      `<div class="sd-greetbox">` +
+        `<label class="sd-greetlbl" for="sdGreet">👋 하교 인사 문구 <span>모든 요일에 함께 써요 · 비워 두면 화면에서 숨겨요</span></label>` +
+        `<div class="sd-greetrow">` +
+          `<input class="set-input sd-greet-input" id="sdGreet" type="text" maxlength="80" value="${CT.esc(D.greeting || '')}" placeholder="${CT.esc(CT.dismiss.DEFAULT_GREETING)}" autocomplete="off" spellcheck="false" aria-label="하교 인사 문구">` +
+          `<button type="button" class="mini-btn" id="sdGreetDefault" title="기본 인사 문구로 되돌려요">기본값</button>` +
+        `</div>` +
+      `</div>` +
       `<div class="sd-top">` +
         `<div class="seg sd-daytabs" id="sdDayTabs" role="tablist" aria-label="요일 선택">` +
           U.DAYS.map((d) => `<button type="button" role="tab" data-sday="${d.key}" class="${d.key === dDay ? 'on' : ''}" aria-selected="${d.key === dDay}">${d.label}요일</button>`).join('') +
@@ -107,6 +115,13 @@
   function onDismissPaneClick(e) {
     const box = dismissBox(); if (!box) return;
     const D = CT.dismiss.data;
+    if (e.target.closest('#sdGreetDefault')) {
+      D.greeting = CT.dismiss.DEFAULT_GREETING;
+      CT.dismiss.commit();
+      const gi = box.querySelector('#sdGreet'); if (gi) gi.value = D.greeting;
+      CT.audio.tick(); CT.toast('기본 인사 문구로 되돌렸어요');
+      return;
+    }
     const dayBtn = e.target.closest('[data-sday]');
     if (dayBtn) { dDay = dayBtn.dataset.sday; CT.audio.tick(); renderDismissPane(); return; }
     if (e.target.closest('#sdCopyDay')) {
@@ -167,6 +182,12 @@
   function onDismissPaneInput(e) {
     const D = CT.dismiss.data; if (!D) return;
     const t = e.target;
+    if (t.id === 'sdGreet') {
+      /* 입력 중에는 끝 공백을 지우지 않는다 — 띄어쓰기 중에 글자가 붙지 않게 */
+      D.greeting = String(t.value == null ? '' : t.value).replace(/[\r\n]+/g, ' ').slice(0, 80);
+      CT.dismiss.commit();
+      return;
+    }
     if (t.classList.contains('sd-name')) {
       const card = t.closest('.sd-method'); const m = D.methods.find((x) => x.id === card.dataset.mid);
       if (m) { m.label = String(t.value || '').trim().slice(0, 14); CT.dismiss.commit(); }
@@ -187,6 +208,13 @@
   }
   function onDismissPaneFocusOut(e) {
     const t = e.target;
+    if (t.id === 'sdGreet') {
+      const D = CT.dismiss.data;
+      const v = String(t.value == null ? '' : t.value).replace(/[\r\n]+/g, ' ').replace(/\u00a0/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 80);
+      D.greeting = v; if (t.value !== v) t.value = v;
+      CT.dismiss.commit();
+      return;
+    }
     if (!t.classList || !t.classList.contains('sd-members')) return;
     const mid = t.dataset.smtext; const D = CT.dismiss.data; const arr = (D.days[dDay] && D.days[dDay][mid]) || [];
     const txt = membersText(arr);

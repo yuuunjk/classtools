@@ -59,11 +59,14 @@
       if (CT.notice) CT.notice.setDate(CT.todayKey());
       show('notice');
     });
-    $('#btnSettings').addEventListener('click', () => CT.settings.open(false));
-    $('#btnSettingsM').addEventListener('click', () => CT.settings.open(false));
+    /* ⚙️ 설정 — 왼쪽 독·하단 탭바에서 다른 메뉴 버튼과 같은 모양·크기 (탭 이동 버튼이 아니라 설정 창을 연다) */
+    ['#btnSettings', '#bnSettings'].forEach((sel) => {
+      const b = $(sel); if (b) b.addEventListener('click', () => { CT.audio.unlock(); CT.audio.tick(); CT.settings.open(false); });
+    });
 
-    // 탭 이동
+    // 탭 이동 (data-tab 이 있는 메뉴 버튼만 — 설정 버튼은 제외)
     $$('.rail-item, .bn-item').forEach((b) => b.addEventListener('click', () => {
+      if (!b.dataset.tab) return;
       CT.audio.unlock(); CT.audio.tick(); show(b.dataset.tab);
     }));
 

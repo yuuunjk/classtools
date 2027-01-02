@@ -74,11 +74,8 @@ input:focus-visible,button:focus-visible,textarea:focus-visible,[contenteditable
 .ri-ico{font-size:20px;line-height:1}
 .ri-lbl{font-size:10.5px;line-height:1.15;white-space:nowrap;letter-spacing:-.04em;font-weight:700;color:#5B452C}
 .rail-item.on .ri-lbl{color:#7A4A08}
-.rail-set{
-  margin-top:5px;width:40px;height:40px;border-radius:50%;display:grid;place-items:center;
-  background:var(--card2);border:1.5px solid var(--line2);font-size:18px;flex:none;
-}
-.rail-set:hover{background:var(--amber-ll)}
+/* ⚙️ 설정은 .rail-item 과 같은 버튼 모양·크기(아이콘 + `설정` 라벨)를 쓴다 */
+.rail-set{flex:none}
 
 /* 상단 얇은 바 — 앱 제목 없이 날짜 칩만 아늑하게 오른쪽에 */
 .topbar{display:flex;align-items:center;justify-content:flex-end;gap:8px;padding:0 4px 0 8px;min-height:30px;flex:none}
@@ -95,7 +92,6 @@ input:focus-visible,button:focus-visible,textarea:focus-visible,[contenteditable
 }
 .date-pill:hover{opacity:1;background:var(--card)}
 .icon-btn{width:32px;height:32px;border-radius:50%;display:grid;place-items:center;background:var(--card);border:1px solid var(--line);font-size:15px}
-.tb-set{display:none}
 
 /* 스테이지 */
 .stage{flex:1;min-height:0;position:relative;background:var(--card);border:1px solid var(--line);border-radius:24px;box-shadow:var(--shadow);overflow:hidden}
@@ -1056,10 +1052,9 @@ body.focus-clean .cln-full-btn{position:absolute;right:14px;top:14px;z-index:5}
 /* 세로 태블릿·좁은 화면: 레일 → 하단 탭바 */
 @media (max-width:1039px){
   .rail{display:none}
-  .tb-set{display:grid}
   .app{padding:8px 8px calc(62px + env(safe-area-inset-bottom)) 8px;gap:0}
   .bottom-nav{
-    display:grid;grid-template-columns:repeat(9,minmax(0,1fr));position:fixed;left:0;right:0;bottom:0;z-index:60;
+    display:grid;grid-template-columns:repeat(10,minmax(0,1fr));position:fixed;left:0;right:0;bottom:0;z-index:60;
     background:rgba(255,253,249,.97);border-top:1px solid var(--line);box-shadow:0 -4px 14px rgba(176,138,74,.12);
     padding:4px 4px calc(4px + env(safe-area-inset-bottom));
   }
@@ -2021,20 +2016,33 @@ body.focus-timer .tm-ringwrap.sw-mode .tm-time{font-size:min(30vh, 20.5vw)}
 .scr-add:hover{background:#FFE9B8}
 .scr-hint{flex:none;text-align:center;font-size:12px;font-weight:700;color:#9B8566}
 
-/* 화면 끄기 — 전체 블랙아웃 */
-.scr-black{position:fixed;inset:0;z-index:350;background:#000;cursor:pointer;display:flex;align-items:center;justify-content:center;outline:none}
-.scr-black-dot{width:10px;height:10px;border-radius:50%;background:rgba(255,255,255,.12);animation:scrDot 3.4s ease-in-out infinite}
-@keyframes scrDot{0%,100%{opacity:.2}50%{opacity:.65}}
+/* 화면 끄기 — 전체 블랙아웃 (좌하단 `화면 켜기` 버튼 하나만) */
+.scr-black{position:fixed;inset:0;z-index:500;background:#000;display:block;outline:none;cursor:default;-webkit-user-select:none;user-select:none}
+.scr-black-on{
+  position:absolute;left:calc(clamp(14px,1.4vw,20px) + env(safe-area-inset-left,0px));bottom:calc(clamp(24px,8.3vh,72px) + env(safe-area-inset-bottom,0px));
+  width:clamp(70px,6.58vw,92px);height:clamp(56px,5.15vw,71px);padding:0;border-radius:clamp(14px,1.32vw,18px);
+  display:flex;flex-direction:column;align-items:center;justify-content:center;gap:clamp(3px,.42vw,6px);
+  background:rgba(255,255,255,.06);border:1.5px solid rgba(255,255,255,.25);color:rgba(255,255,255,.8);
+  transition:background .16s,border-color .16s,color .16s,transform .08s;
+  -webkit-tap-highlight-color:transparent;cursor:pointer;
+}
+.sbo-ico{display:block;flex:none;width:clamp(17px,1.55vw,21px);height:clamp(19px,1.7vw,23px);fill:none;stroke:currentColor;stroke-width:2.9;stroke-linecap:round;stroke-linejoin:round}
+.sbo-lbl{font-size:clamp(12px,1.12vw,15.5px);font-weight:700;line-height:1;letter-spacing:-.04em;white-space:nowrap}
+@media (hover:hover){
+  .scr-black-on:hover{background:rgba(255,255,255,.1);border-color:rgba(255,255,255,.38);color:rgba(255,255,255,.93)}
+}
+.scr-black-on:active{transform:scale(.97);background:rgba(255,255,255,.13)}
+.scr-black-on:focus-visible{outline:2px solid rgba(255,255,255,.55);outline-offset:3px}
 
 /* 8개 메뉴 — 왼쪽 독·하단 탭바 컴팩트 조정 (어느 화면 크기에서도 넘침 0) */
 .rail{padding:8px 6px 9px;gap:7px}
 .rail-nav{gap:6px}
 .rail-item{padding:7px 2px 6px;gap:2px}
 .ri-ico{font-size:19px}
-.rail-set{margin-top:3px}
+.rail-set{margin-top:0}
 
 @media (max-width:1039px){
-  .bottom-nav{grid-template-columns:repeat(9,minmax(0,1fr))}
+  .bottom-nav{grid-template-columns:repeat(10,minmax(0,1fr))}
   .bn-item,.bn-off{padding:4px 0 3px}
   .bn-lbl{font-size:8.6px}
   .scr-screen{grid-template-columns:minmax(190px,.82fr) 1.18fr;gap:14px;padding:14px 18px}
@@ -2176,7 +2184,6 @@ body.focus-memo .mm-exit{
 .ri-ico{font-size:18px}
 .ri-lbl{font-size:10px}
 .rail-sep{width:42px;height:1px;background:var(--line2);border-radius:2px;flex:none;margin:0 0 1px}
-.rail-set{margin-top:0;width:38px;height:38px;font-size:17px}
 .rail-off{
   width:64px;padding:6px 2px 5px;border-radius:15px;display:flex;flex-direction:column;align-items:center;gap:2px;
   background:linear-gradient(180deg,#F4F2FC 0%,#E4E7F6 100%);border:1.5px solid #C6CBE6;color:#3E4A6B;
@@ -2184,14 +2191,11 @@ body.focus-memo .mm-exit{
 }
 .rail-off:hover{background:linear-gradient(180deg,#EEECFB 0%,#DBDFF4 100%)}
 .rail-off:active{transform:translateY(1px)}
-.rail-off.is-on{background:linear-gradient(180deg,#FFF2CC 0%,#FFE19A 100%);border-color:var(--amber-edge);color:#6E4304}
 .ro-ico{font-size:19px;line-height:1;font-weight:700}
 .ro-lbl{font-size:9.5px;line-height:1.1;font-weight:700;letter-spacing:-.04em;white-space:nowrap}
 .bn-off{background:linear-gradient(180deg,#F4F2FC 0%,#E4E7F6 100%);border:1.5px solid #C6CBE6}
-.bn-off.is-on{background:linear-gradient(180deg,#FFF2CC,#FFE19A);border-color:var(--amber-edge)}
 .bn-off .bn-ico{font-size:17px;line-height:1;font-weight:700}
 .bn-off .bn-lbl{color:#44506F;font-weight:700}
-.bn-off.is-on .bn-lbl{color:#6E4304}
 .bn-off:active{transform:translateY(1px)}
 
 /* ② 화면 — 점심 · 하교 특별 화면 공통 틀 */
@@ -2213,7 +2217,7 @@ body.focus-memo .mm-exit{
 .lu-t-title:focus{background:#FFF8E6;border-color:var(--amber-edge)}
 .lu-t-title:empty::before{content:attr(data-ph);color:#C6AF88}
 .lu-t-chips{display:flex;gap:6px;flex-wrap:wrap;justify-content:center}
-.lu-t-chips>button{font-size:clamp(11px,1.6vh,14px);font-weight:700;color:#7A5A2E;background:#FFF6E2;border:1.5px solid #EAD3A6;border-radius:999px;padding:4px 12px;white-space:nowrap;line-height:1.15}
+.lu-t-chips>button{font-size:clamp(15px,2.1vh,19px);font-weight:700;color:#7A5A2E;background:#FFF6E2;border:1.5px solid #EAD3A6;border-radius:999px;padding:5px 14px;white-space:nowrap;line-height:1.05}
 .lu-t-chips>button:hover{background:#FFEFC8}
 .lu-t-chips>button.on{background:linear-gradient(180deg,#FFF0C8,#FFE3A0);border-color:var(--amber-edge);color:#6E4304;box-shadow:0 2px 5px rgba(224,164,60,.2)}
 .lu-t-clock{display:flex;align-items:center;justify-content:center;min-height:clamp(52px,10vh,96px)}
@@ -2225,7 +2229,6 @@ body.focus-memo .mm-exit{
 .lu-num{width:1.38em;height:1.28em;text-align:center;font-size:clamp(30px,min(8vh,5.6vw),76px);font-weight:700;line-height:1;color:#3A2A18;background:#FFFDF8;border:1.5px solid var(--line2);border-radius:14px;outline:none;font-variant-numeric:tabular-nums;padding:0}
 .lu-num:focus{border-color:var(--amber);box-shadow:0 0 0 3px rgba(245,166,35,.18)}
 .lu-t-inputs .lu-colon{font-size:clamp(26px,6vh,58px);font-weight:700;color:#B9A382;margin:0 1px}
-.lu-unit{font-size:clamp(11px,1.6vh,14px);font-weight:700;color:#9A8668;margin-left:5px;white-space:nowrap}
 .lu-t-btns{display:flex;align-items:center;gap:8px;justify-content:center;margin-top:1px}
 .lu-t-btns .btn.big{font-size:clamp(14px,2vh,18px);padding:8px 20px;border-radius:14px}
 .lu-right{min-width:0;min-height:0;display:flex;flex-direction:column;gap:clamp(8px,1.3vh,12px)}
@@ -2314,6 +2317,13 @@ body.focus-memo .mm-exit{
 .sd-copyday{margin-left:auto}
 .sd-hint{font-size:11.5px;font-weight:700;color:var(--sub);line-height:1.5;margin:8px 0 9px;word-break:keep-all}
 .sd-hint b{color:#7A5113}
+/* 하교 인사 문구 — 모든 요일 공용 (비우면 화면에서 숨김) */
+.sd-greetbox{display:flex;flex-direction:column;gap:6px;margin:2px 0 10px;padding:9px 11px 10px;background:#FFFBF2;border:1.5px solid #EAD3A6;border-left:6px solid #F5A623;border-radius:14px}
+.sd-greetlbl{display:flex;align-items:center;gap:6px;flex-wrap:wrap;font-size:12.5px;font-weight:700;color:#4A3824}
+.sd-greetlbl span{font-size:11px;font-weight:700;color:var(--sub)}
+.sd-greetrow{display:flex;align-items:center;gap:6px}
+.sd-greetrow .set-input{flex:1;min-width:0;font-size:14px;padding:8px 11px}
+.sd-greetrow .mini-btn{flex:none}
 .sd-list{display:flex;flex-direction:column;gap:9px}
 .sd-method{border:1.5px solid var(--c-line,#E7D5B3);border-left:6px solid var(--c,#E8A33D);border-radius:14px;background:#FFFDF8;padding:9px 11px 10px;display:flex;flex-direction:column;gap:7px}
 .sd-mhead{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
@@ -2423,4 +2433,9 @@ html{overscroll-behavior-y:contain}
   .sd-cnt{margin-left:0}
   .sd-del{margin-left:auto}
   .sm-go{padding:8px 10px;font-size:12.5px}
+}
+
+/* ───── v1.6.0 r6: 하단 탭바 10칸(설정 추가) — 좁은 폰에서도 라벨이 서로 닿지 않게 ───── */
+@media (max-width:520px){
+  .bn-lbl{font-size:8px;letter-spacing:-.08em}
 }

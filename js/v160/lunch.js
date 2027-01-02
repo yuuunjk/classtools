@@ -1,6 +1,6 @@
 /* ═══ 🍱 점심시간 화면 — 시계 + 제목 표시 타이머 · NEIS 급식 메뉴 · 공지사항 (v1.6.0) ═══
    · 왼쪽: 날짜·현재 시각(오전/오후 12시간) 아래에 작은 카운트다운 타이머
-        제목(🍽️ 밥 먹는 시간 / 🧹 정리 시간 원클릭 칩 + 직접 수정) · 분:초 직접 입력 · 시작/일시정지/초기화
+        제목(한글만: 밥 먹는 시간 / 정리 시간 · 칩은 이모지 🍽️ / 🧹 만 + 직접 수정) · MM : SS 숫자 입력(분·초 글자 라벨 없음) · 시작/일시정지/초기화
         끝나면 교실 도구 공통 알림(학교 종소리 3연속 + 큰 ‘시간 종료!’ 오버레이)
    · 오른쪽 위: 오늘(또는 다음 평일) 중식 — NEIS 급식식단정보(meals.js) · 알레르기 번호 ON/OFF · 새로고침
    · 오른쪽 아래: 오늘의 점심시간 공지사항 — 눌러서 바로 쓰고 localStorage(ct_lunch_v1)에 자동 저장 */
@@ -8,9 +8,11 @@
   const CT = window.CT;
   const $ = CT.$;
   const STORE = 'ct_lunch_v1';
+  /* v1.6.0 r6: 제목은 한글만 — 칩 버튼은 이모지만 보이고, 타이머 제목에는 앞 이모지를 넣지 않는다.
+     (이전 버전에 저장된 '🍽️ 밥 먹는 시간' · '🧹 정리 시간' 은 old 로 계속 알아보고 한글 제목으로 바꿔 준다) */
   const PRESETS = [
-    { key: 'meal', title: '🍽️ 밥 먹는 시간', m: 15, s: 0 },
-    { key: 'clean', title: '🧹 정리 시간', m: 5, s: 0 }
+    { key: 'meal', title: '밥 먹는 시간', old: '🍽️ 밥 먹는 시간', m: 15, s: 0 },
+    { key: 'clean', title: '정리 시간', old: '🧹 정리 시간', m: 5, s: 0 }
   ];
   const S = {
     title: PRESETS[0].title, m: 15, s: 0,
@@ -34,7 +36,12 @@
   function load() {
     const sv = CT.store.get(STORE, null);
     if (!sv || typeof sv !== 'object') return;
-    if (typeof sv.title === 'string' && sv.title.trim()) S.title = cleanLine(sv.title, 30);
+    if (typeof sv.title === 'string' && sv.title.trim()) {
+      let t = cleanLine(sv.title, 30);
+      const p = PRESETS.find((x) => x.old === t);
+      if (p) t = p.title;
+      S.title = t;
+    }
     if (Number.isFinite(Number(sv.m))) S.m = CT.clamp(Math.floor(Number(sv.m)), 0, 99);
     if (Number.isFinite(Number(sv.s))) S.s = CT.clamp(Math.floor(Number(sv.s)), 0, 59);
     if (sv.times && typeof sv.times === 'object') {
@@ -46,7 +53,7 @@
     if (typeof sv.notice === 'string') S.notice = sv.notice.slice(0, 600);
     if (typeof sv.showAllergy === 'boolean') S.showAllergy = sv.showAllergy;
   }
-  function presetOf(title) { return PRESETS.find((p) => p.title === title) || null; }
+  function presetOf(title) { return PRESETS.find((p) => p.title === title || p.old === title) || null; }
 
   /* ── 시계 (오전/오후 12시간) ── */
   function renderClock() {
