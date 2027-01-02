@@ -1,26 +1,35 @@
-/* 교실 도구 · classtools v1.4.0 (알림장 분홍 별·흰·노·파·빈칸→번호→입력→삭제·글씨 크기 A± 적용 · 청소·1인1역 심플 제목 · 파이 타이머 디지털 숫자 제거 · 디지털 시계 대형화·12/24시간 아래로·큰 날짜 · 체크리스트 중앙 정렬·항목 추가/삭제·모둠 2×2 카드 · 개인 뽑기 이름 카드 · 모둠 뽑기 통합[룰렛·동물 달리기·레이싱])  (https://yuuunjk.github.io/classtools/)
+/* 교실 도구 · classtools v1.4.0-r1 (알림장 분홍 별·흰·노·파·빈칸→번호→입력→삭제·글씨 크기 A± 적용 · 청소·1인1역 심플 제목 · 파이 타이머 디지털 숫자 제거 · 디지털 시계 대형화·12/24시간 아래로·큰 날짜 · 체크리스트 중앙 정렬·항목 추가/삭제·모둠 2×2 카드 · 개인 뽑기 이름 카드 · 모둠 뽑기 통합[룰렛·동물 달리기·레이싱])  (https://yuuunjk.github.io/classtools/)
    앱 껍데기(HTML·CSS·JS·폰트·캐릭터 스프라이트·아이콘)는 캐시하고,
-   화면(navigation)은 네트워크를 먼저 본다 → 새 버전을 올리면 다음에 열 때 바로 반영된다. */
-const CACHE = 'classtools-v1.4.0';
+   화면(navigation)은 네트워크를 먼저 본다 → 새 버전을 올리면 다음에 열 때 바로 반영된다.
+
+   v1.4.0-r1 버전 안전장치:
+   - JS 경로를 js/v140/ 으로 옮겼다. 예전 서비스워커(v1.3.0-r2)는 캐시를 찾을 때 쿼리(?v=...)를
+     무시하는 ignoreSearch 매칭을 썼기 때문에, 같은 경로(js/v120/picker.js?v=1.4.0)를 요청하면
+     구 캐시의 옛 JS를 새 HTML에 물려줘 앱 초기화가 TypeError로 멈추고 화면이 비었다.
+     경로 자체가 다르면 옛 캐시가 절대 매칭되지 않아 새 HTML + 새 JS가 한 번에 올라온다.
+   - activate 때 새 버전을 모든 창에 알리고(ct-sw-activated), index.html 의 안전장치가
+     버전이 다른 창이면 한 번 새로고침한다.
+   - 같은 출처 정적 파일은 쿼리까지 정확히 맞는 캐시만 사용(오프라인일 때만 쿼리 무시 재조회). */
+const CACHE = 'classtools-v1.4.0-r1';
 const ASSETS = [
   './',
   './index.html',
   './manifest.json',
-  './css/style-v140.css?v=1.4.0',
-  './js/v120/util.js?v=1.4.0',
-  './js/v120/audio.js?v=1.4.0',
-  './js/v120/prewarn.js?v=1.4.0',
-  './js/v120/sprites.js?v=1.4.0',
-  './js/v120/timer.js?v=1.4.0',
-  './js/v120/checklist.js?v=1.4.0',
-  './js/v120/board.js?v=1.4.0',
-  './js/v120/notice.js?v=1.4.0',
-  './js/v120/drop-engine.js?v=1.4.0',
-  './js/v120/drop-game.js?v=1.4.0',
-  './js/v120/picker.js?v=1.4.0',
-  './js/v120/clean.js?v=1.4.0',
-  './js/v120/settings.js?v=1.4.0',
-  './js/v120/app.js?v=1.4.0',
+  './css/style-v140.css?v=1.4.0-r1',
+  './js/v140/util.js?v=1.4.0-r1',
+  './js/v140/audio.js?v=1.4.0-r1',
+  './js/v140/prewarn.js?v=1.4.0-r1',
+  './js/v140/sprites.js?v=1.4.0-r1',
+  './js/v140/timer.js?v=1.4.0-r1',
+  './js/v140/checklist.js?v=1.4.0-r1',
+  './js/v140/board.js?v=1.4.0-r1',
+  './js/v140/notice.js?v=1.4.0-r1',
+  './js/v140/drop-engine.js?v=1.4.0-r1',
+  './js/v140/drop-game.js?v=1.4.0-r1',
+  './js/v140/picker.js?v=1.4.0-r1',
+  './js/v140/clean.js?v=1.4.0-r1',
+  './js/v140/settings.js?v=1.4.0-r1',
+  './js/v140/app.js?v=1.4.0-r1',
   './fonts/MapoHanareum.woff2',
   './assets/drop/monkey.png',
   './assets/drop/raccoon.png',
@@ -72,6 +81,10 @@ self.addEventListener('activate', (e) => {
     caches.keys()
       .then((keys) => Promise.all(keys.filter((k) => k !== CACHE).map((k) => caches.delete(k))))
       .then(() => self.clients.claim())
+      .then(() => self.clients.matchAll({ type: 'window', includeUncontrolled: true }))
+      .then((clients) => clients.forEach((c) => {
+        try { c.postMessage({ type: 'ct-sw-activated', cache: CACHE }); } catch (err) {}
+      }))
   );
 });
 
@@ -94,9 +107,9 @@ self.addEventListener('fetch', (e) => {
     return;
   }
 
-  // 같은 출처 정적 파일: 캐시 먼저, 없으면 네트워크 → 받으면 캐시에 저장
-  // v1.4.0: 쿼리(?v=1.4.0)까지 정확히 맞는 항목만 캐시에서 꺼낸다 — 새 버전 쿼리가 붙은 CSS/JS는
-  // 구 캐시(쿼리 없는 옛 항목)를 건너뛰고 바로 네트워크에서 받아 새 파일로 무효화된다.
+  // 같은 출처 정적 파일: 쿼리까지 정확히 맞는 캐시 먼저, 없으면 네트워크 → 받으면 캐시에 저장
+  // v1.4.0-r1: 새 버전 쿼리(?v=1.4.0-r1)와 다른 옛 항목은 절대 쓰지 않는다.
+  //            네트워크도 실패한 오프라인일 때만 같은 캐시 안에서 쿼리를 무시하고 찾아 본다.
   e.respondWith(
     caches.match(req).then((hit) => {
       if (hit) return hit;
@@ -106,7 +119,7 @@ self.addEventListener('fetch', (e) => {
           caches.open(CACHE).then((c) => c.put(req, copy)).catch(() => {});
         }
         return res;
-      });
+      }).catch(() => caches.match(req, { ignoreSearch: true }));
     })
   );
 });
