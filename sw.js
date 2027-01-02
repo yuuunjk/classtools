@@ -1,7 +1,7 @@
-/* 교실 도구 · classtools v1.3.0 (정글 드롭 1~5등 선두 그룹 카메라·동적 줌 · 우당탕탕 달리기 iframe 연동 · 좌측 독 간격 · 알림장 글자 크기·⭐ 강조 · 아날로그 시계 확대 · 스톱워치 활동 제목 · 설정 모둠 수 제거 · 체크리스트 개인/모둠)  (https://yuuunjk.github.io/classtools/)
+/* 교실 도구 · classtools v1.3.0 r1 (정글 드롭 1~5등 선두 그룹 카메라·동적 줌 · 우당탕탕 달리기 iframe 연동 · 좌측 독 간격 · 알림장 글자 크기·⭐ 강조 · 아날로그 시계 확대 · 스톱워치 활동 제목 · 설정 모둠 수 제거 · 체크리스트 개인/모둠)  (https://yuuunjk.github.io/classtools/)
    앱 껍데기(HTML·CSS·JS·폰트·캐릭터 스프라이트·아이콘)는 캐시하고,
    화면(navigation)은 네트워크를 먼저 본다 → 새 버전을 올리면 다음에 열 때 바로 반영된다. */
-const CACHE = 'classtools-v1.3.0';
+const CACHE = 'classtools-v1.3.0-r1';
 const ASSETS = [
   './',
   './index.html',

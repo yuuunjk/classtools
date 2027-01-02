@@ -248,7 +248,7 @@
     CT.store.set('ct_ck_mode_v1', mode);
     CT.audio.tick();
     build();
-    CT.toast(mode === 'group' ? `👥 모둠 체크리스트 · ${gcount}모둠` : '🙋 개인 체크리스트');
+    CT.toast(mode === 'group' ? '👥 모둠 체크리스트' : '🙋 개인 체크리스트');
   }
   function setFilter(f) {
     if (!FILTERS.includes(f) || f === filter) return;

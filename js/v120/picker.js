@@ -1454,6 +1454,7 @@
         els.wheelBadge.textContent = badgeText();
         buildWheelItems(); applyWheelIdleView();
         setSay(S.wheel.items.length ? `📣 ${FILTER_LABEL[S.filter]} ${S.wheel.items.length}명 룰렛이 준비됐어요!` : '🙋 이 조건에 맞는 학생이 없어요 — 필터나 성별 설정을 확인해 주세요!');
+        setRanks(S.wheel.items.length ? `<span class="rk-empty">${S.wheel.items.length}명이 룰렛에 올라갔어요 · GO! 를 눌러요</span>` : '');
         syncUdCopy();
         return;
       }
