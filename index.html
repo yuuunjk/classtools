@@ -20,7 +20,7 @@
    HTML·CSS·JS가 항상 같은 버전으로 맞춰지게 한다. (구 캐시와 새 HTML이 섞여 빈 화면이 되는 것 방지) */
 (function () {
   if (!('serviceWorker' in navigator)) return;
-  var BUILD = 'classtools-v1.6.0-r4', reloading = false;
+  var BUILD = 'classtools-v1.6.0-r5', reloading = false;
   navigator.serviceWorker.addEventListener('message', function (e) {
     var d = e.data || {};
     if (d.type === 'ct-sw-activated' && d.cache && d.cache !== BUILD && !reloading) {
