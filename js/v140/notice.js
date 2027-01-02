@@ -93,9 +93,9 @@
       const st = ln.querySelector('.nt-line-star');
       if (st) {
         st.style.setProperty('font-size', (px * 0.58).toFixed(1) + 'px', 'important');
-        st.style.setProperty('width', Math.round(px * 1.02) + 'px', 'important');
+        st.style.setProperty('width', Math.round(px * 0.84) + 'px', 'important');   // r2: 별 슬롯을 내용 폭에 맞춰 좁게 — 별↔번호 간격 축소
         st.style.setProperty('height', Math.round(px * 1.32) + 'px', 'important');
-        st.style.setProperty('min-width', '26px', 'important');
+        st.style.setProperty('min-width', '22px', 'important');
       }
     });
   }

@@ -2,7 +2,6 @@
 (function () {
   const CT = window.CT;
   const $ = CT.$;
-  const C = 2 * Math.PI * 170;
   const PIE_R = 126; // 파이 반지름(viewBox 400 기준 — 눈금(126~148) 안쪽)
   let els = {};
   let tickTimer = null;
@@ -14,7 +13,6 @@
     clockMode: 'analog',
     title: CT.store.get('ct_timer_title_v1', '') || '',
     titles: { timer: '', sw: '' },        // 타이머(디지털·파이) 공통 제목 / 스톱워치 제목 — 따로 기억
-    clock24: CT.store.get('ct_clock24_v1', true) !== false,
     digital: { total: 15 * 60 * 1000, remaining: 15 * 60 * 1000, running: false, endAt: 0, lastMin: 15 },
     pomo: { focusMin: 25, focusSec: 0, breakMin: 5, breakSec: 0, phase: 'focus', remaining: 25 * 60 * 1000, running: false, endAt: 0, sessions: 0 },
     sw: { elapsed: 0, running: false, startAt: 0, laps: [] }
@@ -67,18 +65,6 @@
     return CT.pad2(m) + ':' + CT.pad2(s) + '.' + CT.pad2(cs);
   }
 
-  function setRing(prog, frac, knob) {
-    frac = CT.clamp(frac, 0, 1);
-    prog.style.strokeDasharray = C.toFixed(2);
-    prog.style.strokeDashoffset = (C * (1 - frac)).toFixed(2);
-    if (knob) {
-      const a = (-90 + 360 * frac) * Math.PI / 180;
-      knob.setAttribute('cx', (200 + 170 * Math.cos(a)).toFixed(2));
-      knob.setAttribute('cy', (200 + 170 * Math.sin(a)).toFixed(2));
-      knob.style.opacity = (frac > 0.003 && frac < 0.997) ? '1' : '0';
-    }
-  }
-
   function curRemaining() {
     const d = S.digital, p = S.pomo;
     if (S.mode === 'digital') return d.running ? Math.max(0, d.endAt - Date.now()) : d.remaining;
@@ -123,18 +109,16 @@
       els.cfDate.textContent = dateTxt;
       els.cfTime.textContent = koreanTime(now);
     } else {
-      const use24 = S.clock24;
-      const hh = use24 ? h : (h % 12 || 12);
-      const hms = `${CT.pad2(hh)}:${CT.pad2(mi)}:${CT.pad2(s)}`;
+      /* v1.4.0 r2: 디지털 시계는 항상 오전/오후 12시간 — 24시간 모드·토글 없음 */
+      const hh = h % 12 || 12;
+      const ampm = h < 12 ? '오전' : '오후';
+      const hms = `${ampm} ${CT.pad2(hh)}:${CT.pad2(mi)}:${CT.pad2(s)}`;
       if (hms !== lastDigitalStr) {
         lastDigitalStr = hms;
-        els.dcHms.textContent = hms;
+        els.dcHms.textContent = `${CT.pad2(hh)}:${CT.pad2(mi)}:${CT.pad2(s)}`;
         els.dcDate.textContent = dateTxt;
-        els.dcAmpm.textContent = h < 12 ? '오전' : '오후';
+        els.dcAmpm.textContent = ampm;
       }
-      els.dcTime.classList.toggle('no-ampm', use24);
-      els.dcToggle.textContent = use24 ? '24시간' : '12시간 · 오전/오후';
-      els.dcToggle.classList.toggle('on', true);
     }
   }
   function clockLoop() {
@@ -230,9 +214,9 @@
     els.modes.querySelectorAll('button').forEach((b) => b.classList.toggle('on', b.dataset.mode === m));
     els.ringWrap.classList.toggle('pie-mode', m === 'pomo');
     els.ringWrap.classList.toggle('digital-mode', m === 'digital');
+    els.ringWrap.classList.toggle('sw-mode', m === 'stopwatch');
     els.ringWrap.classList.toggle('break', m === 'pomo' && S.pomo.phase === 'break');
-    /* r4: 디지털 타이머는 원형 테두리 없이 숫자만 초대형으로 — 링은 스톱워치에서만, 파이 원판은 파이 모드에서만 */
-    els.ringSvg.toggleAttribute('hidden', m !== 'stopwatch');
+    /* v1.4.0 r2: 스톱워치도 원(링) 없이 숫자만 — 파이 원판은 파이 모드에서만 보인다 */
     if (els.pie) els.pie.toggleAttribute('hidden', m !== 'pomo');
     els.controls.hidden = false;
     if (els.titleRow) els.titleRow.hidden = false;
@@ -241,7 +225,7 @@
       const tv = titleOf(m);
       if (els.title.value !== tv) els.title.value = tv;
     }
-    els.laps.hidden = m !== 'stopwatch';
+    els.laps.hidden = m !== 'stopwatch' || !S.sw.laps.length;
     els.skip.hidden = m === 'digital';
     els.skip.disabled = m === 'stopwatch' ? (S.sw.elapsed <= 0 && !S.sw.running) : false;   // 스톱워치를 거쳐도 파이 '건너뛰기'가 잠기지 않게
     if (m === 'pomo') ensurePieLoop();
@@ -272,7 +256,6 @@
       els.timeInputs.hidden = true;
       els.start.textContent = p.running ? '⏸ 일시정지' : (rem < total && rem > 0 ? '▶ 계속' : '▶ 시작');
       els.skip.textContent = '⏭ 건너뛰기';
-      els.prog.style.stroke = p.phase === 'focus' ? '#F4A928' : '#63B98A';
       if (rem <= 0 && !p.running) { els.label.hidden = false; els.label.textContent = '• 시간 완료!'; }
     } else {
       const w = S.sw;
@@ -280,15 +263,10 @@
       els.label.hidden = !w.running;                     // r1: 고정 ‘스톱워치’ 문구 대신 활동 제목만 크게
       els.label.textContent = w.running ? '• 기록 중' : '';
       els.time.textContent = fmtSW(el);
-      setRing(els.prog, (el % 60000) / 60000, els.knob);
-      els.prog.style.stroke = '#F4A928';
       els.start.textContent = w.running ? '⏸ 일시정지' : (el > 0 ? '▶ 계속' : '▶ 시작');
       els.skip.textContent = '🚩 랩 기록';
       els.skip.disabled = w.elapsed <= 0 && !w.running;
-      els.laps.innerHTML = w.laps.slice().reverse().map((l, i) => {
-        const idx = w.laps.length - i;
-        return `<span class="lap-chip"><b>랩 ${idx}</b> ${fmtSW(l.lap)} <span style="color:#B49F82">(+${fmtSW(l.total)})</span></span>`;
-      }).join('');
+      renderLaps(w);
     }
     els.reset.disabled = false;
   }
@@ -333,6 +311,21 @@
     } else if (S.mode === 'stopwatch' && S.sw.running) {
       render();
     }
+  }
+
+  /* 랩 기록 — 적은 것부터(#1 → #n) 순서로 전부 보관·표시. 개수 제한 없음(100개 넘어도 그대로).
+     스크롤 가능한 다열 그리드라 화면이 작아도 모든 랩을 내려 보며 확인할 수 있다. */
+  let lastLapN = -1;
+  function renderLaps(w) {
+    if (!els.laps) return;
+    const n = w.laps.length;
+    if (n === lastLapN) return;                 // 랩 수가 바뀔 때만 다시 그린다(스크롤 위치 유지)
+    const grew = n > lastLapN;
+    lastLapN = n;
+    if (!n) { els.laps.innerHTML = ''; els.laps.scrollTop = 0; return; }
+    els.laps.innerHTML = w.laps.map((l, i) =>
+      `<div class="lap-item"><b class="lap-idx">#${i + 1}</b><span class="lap-t">${fmtSW(l.lap)}</span><span class="lap-tot">+${fmtSW(l.total)}</span></div>`).join('');
+    if (grew && els.laps.scrollHeight > els.laps.clientHeight + 2) els.laps.scrollTop = els.laps.scrollHeight;
   }
 
   function flashDone() {
@@ -437,19 +430,17 @@
     els = {
       modes: $('#tmModes'), sound: $('#tmSound'), full: $('#tmFull'), ringWrap: $('#tmRingWrap'),
       prewarnWrap: $('#tmPrewarn'),
-      prog: $('#tmRingProg'), knob: $('#tmRingKnob'), label: $('#tmLabel'), time: $('#tmTime'),
+      label: $('#tmLabel'), time: $('#tmTime'),
       timeInputs: $('#tmTimeInputs'), tmMin: $('#tmMin'), tmSec: $('#tmSec'),
       start: $('#tmStart'), reset: $('#tmReset'), skip: $('#tmSkip'),
       pie: $('#tmPieSvg'), pieSlice: $('#tmPieSlice'), pieTicks: $('#tmPieTicks'), pieNums: $('#tmPieNums'), pieKnob: $('#tmPieKnob'), pieNeedle: $('#tmPieNeedle'),
       laps: $('#tmLaps'), titleRow: $('#tmTitleRow'), title: $('#tmTitle'),
-      ringSvg: $('#tmRingSvg'), analog: $('#tmAnalog'), center: $('#tmCenter'), clockFoot: $('#tmClockFoot'),
-      cfDate: $('#cfDate'), cfTime: $('#cfTime'), dclock: $('#tmDClock'), dcDate: $('#dcDate'), dcToggle: $('#dcToggle'),
+      analog: $('#tmAnalog'), center: $('#tmCenter'), clockFoot: $('#tmClockFoot'),
+      cfDate: $('#cfDate'), cfTime: $('#cfTime'), dclock: $('#tmDClock'), dcDate: $('#dcDate'),
       dcAmpm: $('#dcAmpm'), dcHms: $('#dcHms'), dcTime: $('#dcTime'), ahHour: $('#ahHour'), ahMin: $('#ahMin'), ahSec: $('#ahSec'),
       ahTicks: $('#ahTicks'), ahNums: $('#ahNums'), controls: $('#tmControls'),
       ckModes: $('#ckModes'), ckRingWrap: $('#ckRingWrap')
     };
-    els.prog.style.strokeDasharray = C.toFixed(2);
-    els.prog.style.strokeDashoffset = C.toFixed(2);
     buildPie();
     if (CT.prewarn) { CT.prewarn.mount(els.prewarnWrap); }
     if (els.pie) {
@@ -467,10 +458,6 @@
       els.pie.addEventListener('pointercancel', endDrag);
     }
 
-    els.dcToggle.addEventListener('click', () => {
-      S.clock24 = !S.clock24; CT.store.set('ct_clock24_v1', S.clock24);
-      CT.audio.tick(); lastDigitalStr = ''; updateClock();
-    });
     if (els.ckModes) els.ckModes.querySelectorAll('button').forEach((b) => b.addEventListener('click', () => {
       if (b.dataset.cmode === S.clockMode) return;
       S.clockMode = b.dataset.cmode; lastDigitalStr = '';

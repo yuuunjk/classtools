@@ -69,7 +69,7 @@
   const S = {
     mode: 'draw', theme: 'wheel', status: 'idle', // idle | countdown | running | spinning | done
     exclude: false, picked: [],
-    personGame: 'wheel',                // 개인 뽑기 3종 — wheel(🎴 이름 카드) | drop(정글 드롭) | udang(우당탕탕 달리기)
+    personGame: 'wheel',                // 개인 뽑기 3종 — wheel(✨ 이름 카드) | drop(정글 드롭) | udang(우당탕탕 달리기)
     prevGame: 'wheel',                  // 우당탕탕 달리기에서 ‘← 원래 화면으로’ 돌아갈 게임
     groups: null, racers: [], candidates: null, order: [], winner: null,
     token: 0, raf: 0, geo: null, liveKey: '', confettiRun: 0,
@@ -90,7 +90,7 @@
   S.personGame = ['wheel', 'drop', 'udang'].includes(pg0) ? pg0 : 'wheel';
   if (S.personGame === 'udang') S.personGame = 'wheel';   // 다시 열면 게임은 이름 카드부터
   S.prevGame = S.personGame === 'wheel' ? 'wheel' : S.personGame;
-  /* v1.4.0: 개인 뽑기 3종(🎴 이름 카드 · 🐒 정글 드롭 · 🏃 우당탕탕 달리기) / 모둠 뽑기 안에 3종(🎡 룰렛 · 🐾 동물 달리기 · 🏎️ 레이싱) */
+  /* v1.4.0: 개인 뽑기 3종(✨ 이름 카드 · 🐒 정글 드롭 · 🏃 우당탕탕 달리기) / 모둠 뽑기 안에 3종(🎡 룰렛 · 🐾 동물 달리기 · 🏎️ 레이싱) */
   let gt = prefs.theme;
   if (prefs.mode === 'order' && (gt === 'wheel' || !gt)) gt = prefs.orderTheme;
   if (!['wheel', 'race', 'car'].includes(gt)) gt = 'wheel';
@@ -174,7 +174,7 @@
   function badgeText() {
     if (S.mode === 'person') {
       const n = personalPool().length;
-      const map = { wheel: ['🎴', '이름 카드'], drop: ['🐒', '정글 드롭'], udang: ['🏃', '우당탕탕 달리기'] };
+      const map = { wheel: ['✨', '이름 카드'], drop: ['🐒', '정글 드롭'], udang: ['🏃', '우당탕탕 달리기'] };
       const g = map[S.personGame] || map.wheel;
       return `${g[0]} 개인 뽑기 · ${g[1]} · ${S.filter === 'all' ? '' : FILTER_LABEL[S.filter] + ' '}${n}명`;
     }
@@ -188,7 +188,7 @@
       if (S.theme === 'wheel') return S.status === 'spinning' ? '🎡 돌리는 중…' : '🎡 돌리기';
       return S.status === 'running' || S.status === 'countdown' ? '🏁 달리는 중…' : '🏁 출발!';
     }
-    if (S.personGame === 'wheel') return S.status === 'running' ? '🎴 섞는 중…' : '🎴 카드 뽑기';
+    if (S.personGame === 'wheel') return S.status === 'running' ? '✨ 섞는 중…' : '✨ 카드 뽑기';
     return S.status === 'running' || S.status === 'countdown' ? '🏁 달리는 중…' : '🏁 출발!';
   }
   function updateButtons() {
@@ -217,7 +217,7 @@
   /* 뽑기 방식 선택기 — 개인: 이름 카드 · 정글 드롭 · 우당탕탕 달리기 / 모둠: 룰렛 · 동물 달리기 · 레이싱 */
   function gameList() {
     if (S.mode === 'person') return [
-      { id: 'wheel', label: '🎴 이름 카드' },
+      { id: 'wheel', label: '✨ 이름 카드' },
       { id: 'drop', label: '🐒 정글 드롭' },
       { id: 'udang', label: '🏃 우당탕탕 달리기' }
     ];
@@ -570,7 +570,7 @@
     syncExcludeBtn(); syncGroupPick(); syncTopButtons(); updateButtons();
   }
 
-  /* ═════════ 🎴 개인 뽑기 — 이름 카드 (v1.4.0) ═════════ */
+  /* ═════════ ✨ 개인 뽑기 — 이름 카드 (v1.4.0) ═════════ */
   function cardPool() {
     const stus = students();
     return personalPool().map((i) => ({ idx: i, num: i + 1, name: CT.studentLabel(i, stus[i]) }));
@@ -604,6 +604,18 @@
     const fs = CT.clamp(Math.min(cw * 0.34, ch * 0.36), 12, 46);
     els.cdGrid.style.setProperty('--cdf', fs.toFixed(1) + 'px');
   }
+  /* 카드 뒷면 — 초등학생 눈높이의 귀여운 파스텔 카드 뒷면 (v1.4.0 r2: 화투 이모지 제거)
+     크림·연하늘·버터 파스텔 바탕 + 점선 스티치 + 반짝이·하트·별과 분홍 물음표 배지 */
+  const CARD_BACK_ART = '<svg viewBox="0 0 100 100" aria-hidden="true">' +
+    '<circle cx="50" cy="50" r="31" fill="#FFFFFF" stroke="#FFD46E" stroke-width="3.4"/>' +
+    '<circle cx="50" cy="50" r="23.5" fill="#FFF6D2"/>' +
+    '<path d="M39.5 43 C39.5 27.5 60.5 27.5 60.5 43.5 C60.5 51.5 50 51 50 57.5" fill="none" stroke="#F2749F" stroke-width="7.2" stroke-linecap="round" stroke-linejoin="round"/>' +
+    '<circle cx="50" cy="68" r="4.2" fill="#F2749F"/>' +
+    '<path d="M18.5 17.5 l2.5 5 5 2.5 -5 2.5 -2.5 5 -2.5 -5 -5 -2.5 5 -2.5z" fill="#FFC94D"/>' +
+    '<path d="M82 14.5 l1.7 3.4 3.4 1.7 -3.4 1.7 -1.7 3.4 -1.7 -3.4 -3.4 -1.7 3.4 -1.7z" fill="#7EC5F5"/>' +
+    '<path d="M85 71 c-2.7-2.4-7-0.8-7 2.7 0 3.4 7 7 7 7 s7-3.6 7-7 c0-3.5-4.3-5.1-7-2.7z" fill="#FF9CC2"/>' +
+    '<path d="M16.5 66 l1.9 3.7 3.7 1.9 -3.7 1.9 -1.9 3.7 -1.9 -3.7 -3.7 -1.9 3.7 -1.9z" fill="#FFD46E"/>' +
+    '</svg>';
   function cardBuild() {
     if (!els.cdGrid) return;
     S.card.items = cardPool();
@@ -615,7 +627,7 @@
     els.cdGrid.style.setProperty('--cdc', String(cardColsFor(S.card.items.length, els.cdGrid.clientWidth || 1120, els.cdGrid.clientHeight || 600)));
     els.cdGrid.innerHTML = S.card.items.map((it, k) => {
       const col = STUDENT_COLORS[k % STUDENT_COLORS.length];
-      return `<div class="cd-card" data-k="${k}" style="--cc:${col}">\n        <div class="cd-card-in">\n          <div class="cd-face cd-back"><span class="cd-back-ico">🎴</span></div>\n          <div class="cd-face cd-front"><span class="cd-crown">👑</span><b class="cd-num">${it.num}</b><span class="cd-name">${CT.esc(it.name)}</span></div>\n        </div>\n      </div>`;
+      return `<div class="cd-card" data-k="${k}" style="--cc:${col}">\n        <div class="cd-card-in">\n          <div class="cd-face cd-back"><span class="cd-back-art">${CARD_BACK_ART}</span></div>\n          <div class="cd-face cd-front"><span class="cd-crown">👑</span><b class="cd-num">${it.num}</b><span class="cd-name">${CT.esc(it.name)}</span></div>\n        </div>\n      </div>`;
     }).join('');
     requestAnimationFrame(cardLayout);
   }
