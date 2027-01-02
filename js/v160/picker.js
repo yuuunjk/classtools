@@ -108,8 +108,9 @@
 
   /* ───────── 🏃 우당탕탕 달리기 — 사용자가 새로 짠 게임을 앱 안에 그대로 내장(v1.6.0) ─────────
      외부 주소(nolijarang-race…) 없이 같은 출처의 race/index.html 을 iframe 으로 띄운다.
-     같은 출처라 지금 고른 필터(전체/남/여/홀수/짝수)의 학생 번호·성별을 게임 명단에 바로 넣어 준다.
-     (게임은 이름 대신 ‘번호’와 성별 스프라이트로 달리며, 명단은 ClassRace.setRoster / postMessage 로 받는다.)
+     같은 출처라 지금 고른 필터(전체/남/여/홀수/짝수)의 학생 번호·성별·이름을 게임 명단에 바로 넣어 준다.
+     (트랙 위 달리는 라벨은 ‘번호’만, 오른쪽 아래 실시간 순위 명단은 ‘번호 + 이름’으로 보여 준다 —
+      명단은 ClassRace.setRoster / postMessage 로 받는다.)
      ‘← 원래 화면으로’를 누르면 iframe 을 내려 원래 화면(이름 카드·정글 드롭)으로 돌아간다. */
   const UDANG_SRC = 'race/index.html';
   function udangLoad() {
@@ -121,10 +122,15 @@
     if (!els.udFrame) return;
     if (els.udFrame.getAttribute('src') !== 'about:blank') els.udFrame.setAttribute('src', 'about:blank');
   }
-  /* 지금 필터의 학생 → 달리기 명단 [{number, gender}] */
+  /* 지금 필터의 학생 → 달리기 명단 [{number, gender, name}] — 이름이 비어 있으면 게임이 번호만으로 표시 */
   function udangRoster() {
     const gens = CT.getGenders();
-    return personalPool(true).map((i) => ({ number: i + 1, gender: gens[i] || null }));
+    const stus = students();
+    return personalPool(true).map((i) => ({
+      number: i + 1,
+      gender: gens[i] || null,
+      name: String(stus[i] == null ? '' : stus[i]).trim()
+    }));
   }
   function udangInject() {
     if (!els.udFrame) return;
