@@ -58,6 +58,55 @@
     const BASE_BPM = 128;
     const VOL = 0.17;
     const st = { wanted: false, timer: 0, nextT: 0, step: 0, tempo: 1, tension: false, master: null, comp: null };
+    /* v1.6.0 r4 — 정글 드롭 BGM 은 사용자가 준 mp3(assets/audio/jungle-bgm.mp3 · 30초 루프)를 먼저 쓰고,
+       파일을 못 읽는 기기에서만 아래 Web Audio 합성 BGM(외부 음원 0)으로 폴백한다.
+       배속(1x·1.5x·2x)·슬로모션(0.55)·폭포 텐션(×1.07)은 재생 속도(playbackRate)로, 소리 ON/OFF·초기화·탭 이동은 즉시 정지로 연동한다. */
+    const MP_SRC = 'assets/audio/jungle-bgm.mp3';
+    const mp = { el: null, failed: false };
+    function mpEl() {
+      if (mp.el) return mp.el;
+      try {
+        const a = new Audio();
+        a.preload = 'auto'; a.loop = true; a.volume = 0.62;
+        try { a.setAttribute('playsinline', ''); } catch (e) {}
+        a.addEventListener('error', () => {
+          mp.failed = true;
+          try { a.pause(); } catch (e) {}
+          if (st.wanted && enabled) begin();      /* mp3 를 못 읽으면 합성 BGM 으로 폴백 */
+        });
+        a.src = MP_SRC;
+        mp.el = a;
+      } catch (e) { mp.el = null; mp.failed = true; }
+      return mp.el;
+    }
+    function mpRate() { return Math.max(0.25, Math.min(2, st.tempo * (st.tension ? 1.07 : 1))); }
+    function mpApply() {
+      const a = mp.el; if (!a) return;
+      try { a.preservesPitch = true; a.mozPreservesPitch = true; a.webkitPreservesPitch = true; } catch (e) {}
+      try { a.playbackRate = mpRate(); } catch (e) {}
+    }
+    function mpHalt(reset) {
+      const a = mp.el; if (!a) return;
+      try { a.pause(); if (reset) a.currentTime = 0; } catch (e) {}
+    }
+    function mpPlay(fromStart) {
+      if (mp.failed || !enabled || !st.wanted) return false;
+      const a = mpEl(); if (!a) return false;
+      try { if (fromStart) a.currentTime = 0; } catch (e) {}
+      mpApply();
+      try {
+        const p = a.play();
+        if (p && typeof p.then === 'function') p.catch(() => {
+          /* 실제로 파일을 못 읽은 경우에만 합성 BGM 폴백 (자동재생 차단은 폴백하지 않음) */
+          if (st.wanted && enabled && (a.error || a.networkState === 3)) { mp.failed = true; begin(); }
+        });
+      } catch (e) {}
+      return true;
+    }
+    function stopSynth() {
+      if (st.timer) { clearInterval(st.timer); st.timer = 0; }
+      const c = ctx; if (c && st.master) { try { st.master.gain.cancelScheduledValues(c.currentTime); st.master.gain.setValueAtTime(0.0001, c.currentTime + 0.04); } catch (e) {} }
+    }
     const F = {
       A2: 110.0, C3: 130.81, D3: 146.83, E3: 164.81, G3: 196.0, A3: 220.0,
       C4: 261.63, D4: 293.66, E4: 329.63, G4: 392.0, A4: 440.0,
@@ -261,22 +310,30 @@
       tick();
     }
     return {
-      start(tempo) { try { RACE_BGM.stop(); } catch (e) {} st.wanted = true; st.tension = false; if (tempo) st.tempo = tempo; begin(); },
+      start(tempo) {
+        try { RACE_BGM.stop(); } catch (e) {}
+        st.wanted = true; st.tension = false; if (tempo) st.tempo = tempo;
+        /* mp3 우선 — 로드 실패(mp.failed)일 때만 합성 BGM */
+        if (!mp.failed) { mpHalt(true); if (mpPlay(true)) return; }
+        begin();
+      },
       stop() {
         st.wanted = false; st.tension = false;
-        if (st.timer) { clearInterval(st.timer); st.timer = 0; }
-        const c = ctx; if (c && st.master) { try { st.master.gain.cancelScheduledValues(c.currentTime); st.master.gain.setValueAtTime(0.0001, c.currentTime + 0.04); } catch (e) {} }
+        mpHalt(true);
+        stopSynth();
       },
-      setTempo(t) { st.tempo = Math.max(0.5, Math.min(2, t || 1)); },
-      setTension(on) { st.tension = !!on; },
+      setTempo(t) { st.tempo = Math.max(0.5, Math.min(2, t || 1)); mpApply(); },
+      setTension(on) { st.tension = !!on; mpApply(); },
       mute() {
+        mpHalt(false);
         if (st.timer) { clearInterval(st.timer); st.timer = 0; }
         const c = ctx; if (c && st.master) { try { st.master.gain.cancelScheduledValues(c.currentTime); st.master.gain.setValueAtTime(0.0001, c.currentTime); } catch (e) {} }
       },
-      unmute() { if (st.wanted) begin(); },
-      get playing() { return !!st.timer; },
+      unmute() { if (!st.wanted) return; if (!mp.failed) { if (mpPlay(false)) return; } begin(); },
+      get playing() { const a = mp.el; if (a && !a.paused) return true; return !!st.timer; },
       get wanted() { return st.wanted; },
-      get tension() { return st.tension; }
+      get tension() { return st.tension; },
+      get mode() { const a = mp.el; if (!mp.failed && a && !a.paused) return 'mp3'; return st.timer ? 'synth' : 'off'; }
     };
   })();
 
@@ -368,9 +425,59 @@
     };
   })();
 
-  /* ═════════ 🏎️ 엔진 레브 — 레이싱 출발 직전 ‘부릉~’ (Web Audio 합성, 외부 음원 0) ═════════
-     3·2·1 카운트다운이 끝난 직후 약 0.85초 동안 회전수를 두 번 올렸다 내리며(부릉-릉!) 출발한다. */
-  function engineRev() {
+  /* ═════════ 🏎️ 엔진음 — 레이싱 ‘3, 2, 1 → 출발!’ 과 통째로 맞춘 mp3 (v1.6.0 r4) ═════════
+     assets/audio/race-engine-start.mp3 (4.0초 · 44.1kHz 스테레오 · 272kbps) — 녹음 안에 카운트가 들어 있다:
+       · 0.10~0.39초 부릉 → 0.81~1.16초 부릉 → 1.60~2.00초 부릉  (시동/대기 세 번 · 간격 약 0.77초)
+       · 2.37~3.25초 큰 가속(피크 3.1초) → 3.3~3.95초 공회전 여운
+     그래서 picker.js 가 카운트다운 ‘3’ 이 뜰 때(카운트 시작과 동시에) 이 파일을 틀고 0.77초×3 뒤 ‘출발!’ 을 띄워
+     큰 가속 피크가 ‘출발!’ 과 정확히 겹치게 한다. (아래 레이싱 시작 시퀀스 참고)
+     · 소리 ON/OFF 연동 · 탭·분류 이동/초기화/소리 끄기 시 즉시 정지(ENGINE.stop)
+     · 파일을 못 읽는 기기에서만 기존 Web Audio 합성 ‘부릉~’(약 0.86초)으로 폴백한다. */
+  const ENGINE = (function () {
+    const SRC = 'assets/audio/race-engine-start.mp3';
+    const DUR_MS = 4000, FALLBACK_MS = 860;
+    const st = { el: null, failed: false, token: 0 };
+    function getEl() {
+      if (st.el) return st.el;
+      try {
+        const a = new Audio();
+        a.preload = 'auto'; a.volume = 1;
+        try { a.setAttribute('playsinline', ''); } catch (e) {}
+        a.addEventListener('error', () => { st.failed = true; });
+        a.src = SRC;
+        st.el = a;
+      } catch (e) { st.el = null; st.failed = true; }
+      return st.el;
+    }
+    function stop() {
+      st.token++;
+      if (!st.el) return;
+      try { st.el.pause(); st.el.currentTime = 0; } catch (e) {}
+    }
+    function play() {
+      if (!enabled) return 0;
+      if (st.failed) { try { engineSynth(); } catch (e) {} return FALLBACK_MS; }
+      const a = getEl();
+      if (!a) { try { engineSynth(); } catch (e) {} return FALLBACK_MS; }
+      stop();                                   /* 이전 재생이 겹치지 않게 멈추고 */
+      const my = ++st.token;
+      try { a.currentTime = 0; a.volume = 1; } catch (e) {}
+      try {
+        const p = a.play();
+        if (p && typeof p.then === 'function') {
+          p.catch(() => {
+            if (st.token !== my) return;
+            /* 자동재생 차단은 폴백하지 않는다 — 실제로 파일을 못 읽었을 때만 합성음으로 */
+            if (st.failed || a.error || a.networkState === 3) { st.failed = true; try { engineSynth(); } catch (e) {} }
+          });
+        }
+      } catch (e) { st.failed = true; try { engineSynth(); } catch (e2) {} return FALLBACK_MS; }
+      return DUR_MS;
+    }
+    return { play, stop, get el() { return st.el; }, get failed() { return st.failed; } };
+  })();
+  /* 기존 Web Audio 합성 엔진음 — mp3 로드 실패 기기에서만 쓰는 폴백 */
+  function engineSynth() {
     if (!enabled) return; const c = ac(); if (!c) return;
     try {
       const t0 = c.currentTime + 0.02;
@@ -413,6 +520,9 @@
       src.start(t0);
     } catch (e) {}
   }
+  /* 레이싱 출발 엔진음 — mp3(race-engine-start.mp3) 우선, 실패 시 합성 폴백. 돌려주는 값 = 출발 대기(ms) */
+  function engineRev() { return ENGINE.play(); }
+  function stopEngine() { ENGINE.stop(); }
 
   /* 🎺 기존 Web Audio 합성 빵빠레 — mp3 로드 실패 기기에서만 쓰는 폴백 */
   function fanfareSynth() {
@@ -457,7 +567,7 @@
     noise({ t: 0.16, v: 0.14, freq: 3200, q: 0.5, type: 'highpass', delay: 1.5 });
   }
 
-  /* ═════════ 🎺 결과 발표 빵빠레 — 사용자가 준 mp3(v1.6.0 r3) ═════════
+  /* ═════════ 🎺 결과 발표 빵빠레 — 사용자가 준 mp3(v1.6.0 r4: 더 신나는 새 녹음으로 교체) ═════════
      assets/audio/race-fanfare.mp3 하나로 모든 결과 발표(이름 카드 · 모둠 룰렛 · 정글 드롭 ·
      동물 달리기 · 자동차 레이싱 · 우당탕탕 달리기)를 통일한다.
      소리 ON/OFF 연동 · 이전 재생을 멈추고 처음부터 1회만 재생 · mp3 로드 실패 시에만 Web Audio 폴백. */
@@ -511,7 +621,7 @@
     get enabled() { return enabled; },
     setEnabled(v) {
       enabled = !!v; CT.store.set('ct_sound_v1', enabled);
-      if (enabled) { BGM.unmute(); RACE_BGM.unmute(); A.pop(); } else { BGM.mute(); RACE_BGM.mute(); FANFARE.stop(); }
+      if (enabled) { BGM.unmute(); RACE_BGM.unmute(); A.pop(); } else { BGM.mute(); RACE_BGM.mute(); FANFARE.stop(); ENGINE.stop(); }
       listeners.forEach((fn) => { try { fn(enabled); } catch (e) {} });
     },
     bgm: BGM,
@@ -521,6 +631,14 @@
     stopRaceBgm() { RACE_BGM.stop(); },
     preloadRaceBgm() { RACE_BGM.preload(); },
     engineRev,
+    stopEngine,
+    /* 탭·메뉴·분류 이동으로 진행 중 경기를 즉시 리셋할 때 — 모든 경기 오디오(BGM·엔진음·빵빠레·정글 BGM) 즉시 정지 */
+    stopGameAudio() {
+      try { RACE_BGM.stop(); } catch (e) {}
+      try { FANFARE.stop(); } catch (e) {}
+      try { ENGINE.stop(); } catch (e) {}
+      try { BGM.stop(); } catch (e) {}
+    },
     /* 정글 드롭 — 범퍼 ‘뽕!’ · 블록 ‘톡!’ · 물 ‘풍덩’ · 결승 도착음 */
     bumper() {
       tone({ f: 560, f2: 150, t: 0.16, type: 'sine', v: 0.2 });

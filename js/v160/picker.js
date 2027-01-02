@@ -241,7 +241,8 @@
       const on = b.dataset.pfilter === S.filter;
       b.classList.toggle('on', on); b.setAttribute('aria-pressed', on ? 'true' : 'false');
     });
-    els.filter.classList.toggle('is-off', S.status !== 'idle');
+    /* v1.6.0 r4: 진행 중에도 필터를 누를 수 있다 — 누르면 진행 중 경기를 즉시 중지·리셋하고 그 필터로 바꾼다 */
+    els.filter.classList.remove('is-off');
   }
   function syncTopButtons() {
     els.modes.querySelectorAll('button').forEach((b) => b.classList.toggle('on', b.dataset.pmode === S.mode));
@@ -1056,32 +1057,38 @@
     layoutRace();
     S.status = 'countdown'; updateButtons();
     const token = ++S.token;
+    const isCar = S.theme === 'car';
+    /* 🏎️ v1.6.0 r4 — 레이싱 엔진음 mp3(4.0초)에는 시동 ‘부릉’ 세 번(0.10·0.81·1.60초)과
+       큰 가속(2.37~3.25초 · 피크 3.1초)이 녹음돼 있다. 카운트 ‘3’이 뜨는 순간 재생을 시작해
+       세 번의 부릉을 3·2·1 에, 0.77초×3 뒤 ‘출발!’ 위에 가속 피크가 겹치게 맞춘다.
+       (기존 640ms 간격을 레이싱만 770ms 로 늘려 엔진 비트에 맞췄다) */
+    const stepMs = isCar ? 770 : 640;
+    const goWaitMs = isCar ? 1050 : 440;     /* ‘출발!’ 이 화면에 머무는 시간 — 엔진 가속 피크가 끝날 때까지 */
+    if (isCar) { try { CT.audio.engineRev(); } catch (e) {} }
     els.liveTxt.textContent = '선수 준비! 곧 출발합니다!';
     setSay('📣 선수 준비! 곧 출발합니다!');
-    for (const [txt, dur] of [['3', 640], ['2', 640], ['1', 640]]) {
+    for (const txt of ['3', '2', '1']) {
       if (token !== S.token) return;
       showCount(txt, false);
       CT.audio.countBeep();
-      await sleep(dur);
+      await sleep(stepMs);
     }
     if (token !== S.token) return;
-    if (S.theme === 'car') {
-      /* 🏎️ 레이싱 출발 연출 — 3·2·1 카운트다운 직후 Web Audio 엔진음(부릉~)을 울리고 출발! */
-      showCount('출발!', true);
-      try { CT.audio.engineRev(); } catch (e) {}
-      await sleep(860);
+    showCount('출발!', true);
+    if (isCar) {
+      /* 🏎️ 큰 가속 피크(재생 2.4~3.3초)가 ‘출발!’ 과 정확히 겹치고, 공회전 여운(3.3~4.0초)은 달리기 BGM 으로 자연히 넘어간다 */
+      await sleep(goWaitMs);
       if (token !== S.token) return;
       hideCount();
       try { CT.audio.goGun(); } catch (e) {}
     } else {
-      showCount('출발!', true);
       CT.audio.goGun();
-      await sleep(440);
+      await sleep(goWaitMs);
       if (token !== S.token) return;
       hideCount();
     }
     /* 🏁 출발과 동시에 테마 전용 BGM — 동물 달리기(animal-race.mp3) / 레이싱(car-race.mp3) */
-    try { if (S.theme === 'car') CT.audio.startCarBgm(); else CT.audio.startAnimalBgm(); } catch (e) {}
+    try { if (isCar) CT.audio.startCarBgm(); else CT.audio.startAnimalBgm(); } catch (e) {}
     runRace(token);
   }
 
@@ -1506,7 +1513,7 @@
     CT.audio.wheelTick(strong ? 1 : power);
   }
 
-  function spinWheel(targetIdx, duration) {
+  function spinWheel(targetIdx, duration, token) {
     return new Promise((resolve) => {
       const n = S.wheel.items.length; const seg = 360 / n;
       const target = ((360 - targetIdx * seg) % 360 + 360) % 360;
@@ -1527,6 +1534,8 @@
          (기존 4.2 는 60%쯤에서 이미 거의 멈춰 마지막 1초가 정지 화면처럼 보였다) */
       const easeOut = (x) => 1 - Math.pow(1 - x, 2.6);
       const step = (now) => {
+        /* v1.6.0 r4: 탭·분류 이동/필터 전환으로 리셋되면(token 이 바뀌면) 회전을 즉시 멈춘다 */
+        if (token !== undefined && token !== S.token) { els.wheelWrap.classList.remove('spinning'); svg.style.transform = ''; resolve(); return; }
         const x = Math.min(1, (now - start) / duration);
         const rot = R0 + total * easeOut(x);
         svg.style.transform = `rotate(${rot}deg)`;
@@ -1583,7 +1592,7 @@
     els.wheelLiveTxt.textContent = '룰렛이 돌아가는 중…';
     els.wheelNow.textContent = '빙글빙글…';
     const target = Math.floor(Math.random() * S.wheel.items.length);
-    await spinWheel(target, 3600);
+    await spinWheel(target, 3600, token);
     if (token !== S.token) return;
     const w = S.wheel.items[target];
     S.status = 'done'; S.winner = { label: w.label, idx: w.idx };
@@ -1654,25 +1663,51 @@
     requestAnimationFrame(tick);
   }
 
-  /* ───────── 리셋·전환 ───────── */
-  function resetToIdle() {
+  /* ───────── 리셋·전환 ─────────
+     v1.6.0 r4 — 탭·메뉴·분류를 이동하면(또는 필터를 바꾸면) 진행 중이던 경기·뽑기를 즉시 중지하고
+     초기 대기 상태로 되돌린다. ‘뽑힌 학생/모둠 제외’ 목록·학생 명단·설정은 그대로 유지한다. */
+  /* 우당탕탕 달리기(iframe) 리셋 — ClassRace.reset() 우선, 없으면 postMessage */
+  function udangReset() {
+    if (!els.udFrame) return;
+    const src = els.udFrame.getAttribute('src');
+    if (!src || src === 'about:blank') return;
+    let win = null; try { win = els.udFrame.contentWindow; } catch (e) {}
+    try { if (win && win.ClassRace && typeof win.ClassRace.reset === 'function') { win.ClassRace.reset(); return; } } catch (e) {}
+    try { if (win) win.postMessage({ type: 'CLASSTOOLS_RESET' }, location.origin); } catch (e) {}
+  }
+  /* 진행 중인 경기·회전·카운트다운·애니메이션·결과 팝업·모든 경기 오디오를 즉시 멈추고 초기 대기 상태로 되돌린다 */
+  function stopActiveGame() {
     S.token++;
-    cancelAnimationFrame(S.raf);
+    cancelAnimationFrame(S.raf); S.raf = 0;
     cardClearTimers();
-    try { CT.audio.stopRaceBgm(); } catch (e) {}
+    try { CT.audio.stopGameAudio(); } catch (e) {}      /* 레이스 BGM · 엔진음 · 빵빠레 · 정글 BGM 즉시 정지 */
     hideCount(); hideResult(); hideResultW(); clearConfetti();
-    els.wheelWrap.classList.remove('spinning');
-    els.wheelNow.textContent = '';
-    els.wheelPicked.innerHTML = '';
+    if (els.wheelWrap) els.wheelWrap.classList.remove('spinning');
+    if (els.wheelSvg) els.wheelSvg.style.transform = '';
+    S.wheel.rotation = 0;
+    if (els.wheelNow) els.wheelNow.textContent = '';
+    if (els.wheelPicked) els.wheelPicked.innerHTML = '';
     S.status = 'idle'; S.order = []; S.winner = null; S.liveKey = ''; S.leaderIdx = -1; S.parts = [];
-    S.boostLvl = 0; S.finView = false; S.liveFlashUntil = 0; S.lastWhooshT = -9; els.track.classList.remove('fin-view'); if (els.speedFx) els.speedFx.style.opacity = '0';
-    clearTimeout(S.overtakeTimer); els.live.classList.remove('overtake');
+    S.boostLvl = 0; S.finView = false; S.liveFlashUntil = 0; S.lastWhooshT = -9;
+    if (els.track) els.track.classList.remove('fin-view');
+    if (els.speedFx) els.speedFx.style.opacity = '0';
+    clearTimeout(S.overtakeTimer); if (els.live) els.live.classList.remove('overtake');
     if (els.runners) els.runners.querySelectorAll('.runner').forEach((el) => el.classList.remove('leader', 'pop', 'sprinting', 'boosting', 'slow', 'fast', 'finished', 'win'));
+    /* 정글 드롭 — 진행 중 경기 즉시 중지 + 0% 대기 화면으로 리셋 (뽑힌 학생 목록은 그대로) */
+    if (CT.dropGame) { try { CT.dropGame.stopRun(); CT.dropGame.reset(); } catch (e) {} }
+    /* 우당탕탕 달리기 — iframe 게임도 ClassRace.reset()/postMessage 로 리셋 */
+    udangReset();
+  }
+  function resetToIdle() {
+    stopActiveGame();
     applyThemeView();
   }
 
   function setFilter(f) {
-    if (S.status !== 'idle' || !['all', 'M', 'F', 'odd', 'even'].includes(f) || f === S.filter) return;
+    if (!['all', 'M', 'F', 'odd', 'even'].includes(f) || f === S.filter) return;
+    /* 진행 중(경기·회전·카드 섞기·정글 드롭·우당탕탕 달리기)에 필터를 바꾸면 먼저 즉시 중지·리셋 */
+    const udang = S.mode === 'person' && S.personGame === 'udang';
+    if (S.status !== 'idle' || udang) resetToIdle();
     S.filter = f; savePrefs(); syncFilterBtns(); CT.audio.tick();
     if (S.mode === 'person') {
       if (S.personGame === 'udang') { syncUdCopy(); udangInject(); return; }
@@ -1683,6 +1718,7 @@
       }
       syncDropPool(); syncUdCopy(); return;
     }
+    buildWheelItems();
   }
 
   function switchSetting(kind, val) {
@@ -1859,7 +1895,13 @@
       }
       if (isRaceTheme(S.theme)) { layoutRace(); try { CT.audio.preloadRaceBgm(); } catch (e) {} if (S.status === 'running') { try { if (S.theme === 'car') CT.audio.startCarBgm(); else CT.audio.startAnimalBgm(); } catch (e) {} } }
     },
-    onHide: () => { try { CT.audio.stopRaceBgm(); CT.audio.stopFanfare(); } catch (e) {} cardClearTimers(); udangUnload(); if (CT.dropGame) CT.dropGame.onHide(); },
+    onHide: () => {
+      /* 탭 이동 — 진행 중이던 경기·뽑기·모든 오디오를 즉시 중지하고 초기 대기 상태로 리셋한 뒤 화면을 내린다 */
+      resetToIdle();
+      udangUnload();
+      try { CT.audio.stopGameAudio(); } catch (e) {}
+      if (CT.dropGame) CT.dropGame.onHide();
+    },
     onRosterChange: () => {
       const n = students().length; S.picked = S.picked.filter((i) => i < n && i >= 0); pruneGroupPicked(); savePrefs();
       if (S.status === 'idle') resetToIdle();
