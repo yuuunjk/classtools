@@ -1772,7 +1772,7 @@
     });
     if (els.dropPickedReset) els.dropPickedReset.addEventListener('click', () => { CT.audio.tick(); resetPicked(); });
     if (els.udBack) els.udBack.addEventListener('click', () => {
-      CT.audio.tick();
+      CT.audio.tick(); try { CT.audio.stopFanfare(); } catch (e) {}
       setPersonGame(S.prevGame && S.prevGame !== 'udang' ? S.prevGame : 'wheel');
     });
     if (els.udCopy) els.udCopy.addEventListener('click', copyUdangNames);
@@ -1859,7 +1859,7 @@
       }
       if (isRaceTheme(S.theme)) { layoutRace(); try { CT.audio.preloadRaceBgm(); } catch (e) {} if (S.status === 'running') { try { if (S.theme === 'car') CT.audio.startCarBgm(); else CT.audio.startAnimalBgm(); } catch (e) {} } }
     },
-    onHide: () => { try { CT.audio.stopRaceBgm(); } catch (e) {} cardClearTimers(); udangUnload(); if (CT.dropGame) CT.dropGame.onHide(); },
+    onHide: () => { try { CT.audio.stopRaceBgm(); CT.audio.stopFanfare(); } catch (e) {} cardClearTimers(); udangUnload(); if (CT.dropGame) CT.dropGame.onHide(); },
     onRosterChange: () => {
       const n = students().length; S.picked = S.picked.filter((i) => i < n && i >= 0); pruneGroupPicked(); savePrefs();
       if (S.status === 'idle') resetToIdle();

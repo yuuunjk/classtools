@@ -82,6 +82,38 @@ body{background-image:radial-gradient(circle,#c7ae7c3b .85px,transparent 1.05px)
 
 
 
+/* ── v1.6.0 r3 · 우당탕탕 달리기 결과 팝업: 1~3위 단상(번호+이름) + 4위~ 전체 순위 + 📷 이미지 저장 ── */
+.finish-card{width:min(556px,94%);max-height:calc(100% - 14px);padding:14px 18px 13px;display:flex;flex-direction:column;text-align:center;overflow:hidden}
+.finish-card[hidden]{display:none}
+.finish-card h2{font-size:clamp(19px,3.1vh,25px);line-height:1.16;margin-bottom:2px;letter-spacing:-.6px;flex:none}
+.fc-meta{flex:none;font-size:12.5px;font-weight:800;color:#8b7454;letter-spacing:-.1px;margin-bottom:7px}
+.finish-card .podium{flex:none;gap:8px;margin-bottom:8px}
+.podium-slot{min-width:0;display:flex;flex-direction:column;align-items:center}
+.podium-bubble{font-size:clamp(17px,2.5vh,23px);line-height:1}
+.podium-name{font-size:clamp(14px,2.15vh,19px);font-weight:1000;margin:1px 0 4px;max-width:100%}
+.podium-block{height:clamp(30px,4.8vh,44px);font-size:clamp(17px,2.7vh,23px);border-width:2.5px;border-radius:10px 10px 2px 2px}
+.podium-slot.r1 .podium-block{height:clamp(44px,7vh,64px);background:#ffdc5b}
+.podium-slot.r2 .podium-block{background:#cfdae4}
+.podium-slot.r3 .podium-block{height:clamp(24px,3.8vh,34px);background:#e2a173}
+.podium-slot.empty .podium-name,.podium-slot.empty .podium-bubble{opacity:.45}
+.fc-rest{flex:1 1 auto;min-height:0;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px 6px;align-content:start;margin:0 0 9px;padding:6px 7px;border:2px solid #e3d4b3;border-radius:12px;background:#fffdf5;text-align:left;overflow-y:auto;max-height:clamp(96px,36vh,258px);scrollbar-width:thin;scrollbar-color:#d8c5a3 transparent}
+.fc-rest[hidden]{display:none}
+.fc-item{display:flex;align-items:center;gap:5px;min-width:0;padding:4px 6px;border-radius:8px;background:#fff7e2;border:1.5px solid #efe2c6;font-weight:900;font-size:clamp(12px,1.75vh,14.5px);line-height:1.2;white-space:nowrap;overflow:hidden}
+.fc-item:nth-child(even){background:#fffbf0}
+.fc-rank{flex:none;min-width:2.05em;text-align:center;padding:2px 4px;border-radius:6px;background:#ffe9af;color:#7a4e11;font-weight:1000;font-size:.9em}
+.fc-who{min-width:0;overflow:hidden;text-overflow:ellipsis}
+.fc-actions{flex:none;display:grid;grid-template-columns:1.18fr 1.22fr .78fr;gap:7px}
+.finish-card .fc-btn{width:auto;min-height:38px;padding:7px 4px;font-size:clamp(12.5px,1.85vh,15px);font-weight:950;border:2px solid var(--ink);border-radius:10px;background:#fffdf5;box-shadow:0 3px 0 var(--ink);display:inline-flex;align-items:center;justify-content:center;gap:4px;white-space:nowrap;cursor:pointer;line-height:1.1}
+.finish-card .fc-btn:enabled:hover{transform:translateY(-1px)}
+.finish-card .fc-btn:active{transform:translateY(3px);box-shadow:none}
+.finish-card .fc-again{background:#54e0ac}
+.finish-card .fc-again:hover{background:#81efc3}
+.finish-card .fc-save{background:#ffdc5b}
+.finish-card .fc-save:hover{background:#ffe886}
+.finish-card .fc-close{background:#fffdf5}
+@media(max-width:700px){.fc-rest{grid-template-columns:repeat(2,minmax(0,1fr))}.finish-card{width:min(96%,556px);padding:11px 12px 10px}.fc-actions{gap:5px}}
+@media(max-width:520px){.finish-card{padding:9px 10px 9px}.finish-card h2{font-size:18px}.fc-meta{font-size:11px;margin-bottom:4px}.podium-bubble{font-size:15px}.podium-name{font-size:13px;margin:0 0 3px}.podium-block{height:26px;font-size:15px}.podium-slot.r1 .podium-block{height:38px}.podium-slot.r3 .podium-block{height:20px}.finish-card .fc-btn{min-height:32px;font-size:11.5px}.fc-rest{padding:4px 5px;gap:3px 4px}.fc-item{padding:3px 4px}}
+
 </style>
 </head>
 <body>
@@ -95,7 +127,7 @@ body{background-image:radial-gradient(circle,#c7ae7c3b .85px,transparent 1.05px)
 <div class="hud"><div class="hud-card"><div class="hud-caption">남은 거리</div><div class="timer" id="timer">50m</div></div><div class="hud-card hud-leader"><span class="star">★</span><div><div class="hud-caption">현재 선두</div><div class="leader-name" id="leaderName">대기 중</div></div></div></div>
 <div class="status-banner" id="statusBanner"><div class="msg"><div class="msg-main" id="bannerMain">출발 준비!</div><div class="msg-sub" id="bannerSub">모두 모였어요</div></div></div>
 <div class="race-notice" id="raceNotice" role="status" aria-live="polite" hidden><span id="noticeIcon" aria-hidden="true"></span><span id="noticeMessage"></span></div>
-<div class="finish-card" id="finishCard" hidden><h2>경기 결과</h2><div class="podium" id="podium"></div></div>
+<div class="finish-card" id="finishCard" hidden><h2>우당탕탕 달리기 결과</h2><div class="fc-meta" id="fcMeta"></div><div class="podium" id="podium" aria-label="1~3위 시상대"></div><div class="fc-rest" id="fcRest" role="list" aria-label="4위부터 전체 순위"></div><div class="fc-actions"><button type="button" class="fc-btn fc-again" id="fcAgain">▶ 다시 달리기</button><button type="button" class="fc-btn fc-save" id="fcSave">📷 이미지 저장</button><button type="button" class="fc-btn fc-close" id="fcClose">닫기</button></div></div>
 </div></div>
 </section>
 <aside class="side">
@@ -119,6 +151,11 @@ const THEMES={stadium:{sky:'#98d8df',sky2:'#f4f9df',hill:'#aac9a0',hill2:'#82b59
 let settings={distance:50,duration:30,theme:'stadium',labels:true,labelSize:'large',obstacles:true,sound:true};
 let roster=[],rosterSource='demo',pendingRoster=null,parentRoster=false,runners=[],hazards=[],links=[],particles=[],currentNotice='',noticeAt=-1,noticeKey='',noticeIndex=0;
 const FAST_AFTER=10,FAST_RATE=7;let fastFinish=false;
+/* 🏃 v1.6.0 r3 — 뒤처진 하위권 주자 ‘응원·슬립스트림’ 보정 계수(간격 비율 · 점진 램프 폭 · 최대 가속 배율)
+   · 선두와 간격이 gap0(코스 비율 = 50m 기준 2m)을 넘으면 gap1(8m)에 걸쳐 0→1로 부드럽게(스무스스텝) 커진다.
+   · 50m 기준 약 10m 뒤처지면 최대 +150% — 급가속이 아니라 뒤처질수록 조금씩 더 힘이 나는 방식. */
+const CHEER={gap0:0.04,gap1:0.16,gain:1.5};
+const FINISH_ITEM={min:1,max:2,from:0.86,to:0.96};   // 피니시 라인 근처 랜덤 아이템: 1~2개 · 코스 0.86~0.96
 let assetsReady=false;
 let phase='ready',phaseBeforePause='running',elapsed=0,countTime=0,countSeen=0,rafLast=0,rafNow=0,simTime=0,finishedElapsed=0,finishedSettleAt=-1,resultShown=false,camera=8,camZoom=1,rankAt=0,width=1000,height=620,dpr=1,audio=null,stopAt=0;
 const CT_ORIGIN='https://yuuunjk.github.io';
@@ -155,14 +192,14 @@ $('musicBtn').onclick=()=>{musicEnabled=!musicEnabled;$('musicBtn').setAttribute
 function shimmerColor(hex,f){if(!hex?.startsWith('#')||hex.length!==7)return hex;let n=parseInt(hex.slice(1),16);return 'rgb('+[n>>16,n>>8&255,n&255].map(v=>Math.round(clamp(v*f,0,255))).join(',')+')'}
 function shuffle(a){let r=[...a];for(let i=r.length-1;i>0;i--){let j=Math.floor(Math.random()*(i+1));[r[i],r[j]]=[r[j],r[i]]}return r}
 function createHazards(){
- const all=[],add=(type,x,y,ry,rx)=>all.push({id:all.length,type,x,y,ry,rx,seed:rand(0,TAU),consumed:false,treated:false,caretaker:null});
+ const all=[],add=(type,x,y,ry,rx)=>{const h={id:all.length,type,x,y,ry,rx,seed:rand(0,TAU),consumed:false,treated:false,caretaker:null};all.push(h);return h};
  // Unbroken transverse rows of hurdles and logs. All other items are deliberately offset along the route.
  let rows=settings.distance===20?[[.20,'hurdle'],[.49,'log']]:settings.distance===30?[[.16,'hurdle'],[.48,'log']]:[[.14,'hurdle'],[.43,'log'],[.72,'hurdle']];
  for(let [f,type] of rows){let n=6;for(let i=0;i<n;i++)add(type,COURSE*f,(i+.5)*TW/n,TW/n*.51,type==='hurdle'?4.7:3.9)}
  let counts=settings.distance===20?{mud:1,spring:2,magnet:2,animal:2,cake:2,shovel:2,drink:2,bike:2,peel:2,sweet:3,mole:3}:settings.distance===30?{mud:2,spring:2,magnet:2,animal:3,cake:2,shovel:2,drink:3,bike:2,peel:3,sweet:3,mole:4}:{mud:3,spring:3,magnet:3,animal:3,cake:3,shovel:3,drink:4,bike:3,peel:4,sweet:4,mole:5};
  let types=shuffle(Object.entries(counts).flatMap(([type,n])=>Array(n).fill(type)));
  // Stratify longitudinally; choose different lateral positions and leave the obstacle rows open.
- const slots=types.length,lo=24,hi=COURSE-52;let occupied=[];
+ const slots=types.length,lo=24,hi=COURSE*0.84;let occupied=[];   // v1.6.0 r3: 0.84 뒤~결승 근처는 아래 ‘피니시 근처 랜덤 아이템’ 전용 구간
  for(let i=0;i<slots;i++){let t=types[i],ideal=lerp(lo,hi,(i+.5)/slots),best=null,bestScore=-Infinity;
   for(let k=0;k<64;k++){let x=clamp(ideal+rand(-19,19),lo,hi),y=rand(4.5,TW-4.5),rowGap=Math.min(...rows.map(([f])=>Math.abs(x-COURSE*f)));
    if(rowGap<10)continue;let gap=occupied.length?Math.min(...occupied.map(h=>Math.hypot((x-h.x)*.85,y-h.y))):80;
@@ -171,6 +208,25 @@ function createHazards(){
   if(!best){let x=ideal;while(rows.some(([f])=>Math.abs(x-COURSE*f)<10))x+=5;best={x:clamp(x,lo,hi),y:rand(4.5,TW-4.5)}}
   const ry={mud:6.2,spring:4.7,magnet:4.5,animal:4.2,cake:4.6,shovel:5.0,drink:5.3,bike:5.4,peel:3.0,sweet:4.7,mole:4.1}[t],rx=t==='mud'?6.1:t==='spring'?3.8:t==='bike'?4.4:3.2;
   add(t,best.x,best.y,ry,rx);occupied.push(best)
+ }
+ /* ── v1.6.0 r3 · 피니시 라인 근처 랜덤 아이템 1~2개 (0.86 ~ 0.96 구간) ──
+    “1등 친구가 골인한 후에도 뒤이어 오는 친구들의 액션을 볼 수 있게” —
+    매 판 개수(1~2)·종류·좌표를 새로 뽑아, 부스트(에너지 충전·자전거·고구마 비행·자석)와
+    장애물(바나나 껍질·두더지·진흙탕·케이크)이 뒤따라오는 친구들 앞에 펼쳐진다.
+    · reusable: 한 친구가 먹어도 사라지지 않고, 뒤따라오는 친구들이 각자 한 번씩 지나가며 액션을 보인다.
+    · 결승선 바깥에 놓이지 않게(FINISH_LINE-8 안쪽)·서로/다른 아이템과 겹치지 않게 좌표를 고른다. */
+ const finishPool=shuffle(['drink','bike','sweet','magnet','peel','mole','mud','cake']).slice(0,FINISH_ITEM.min+Math.floor(Math.random()*(FINISH_ITEM.max-FINISH_ITEM.min+1)));
+ const finishFrom=COURSE*FINISH_ITEM.from,finishTo=Math.min(COURSE*FINISH_ITEM.to,FINISH_LINE-8);
+ const finishRy={drink:5.3,bike:5.4,sweet:4.7,magnet:4.5,peel:3.0,mole:4.1,mud:6.2,cake:4.6},finishRx={mud:6.1,bike:4.4};
+ const placedF=[];
+ for(let t of finishPool){
+  let spot=null;
+  for(let k=0;k<160;k++){let x=rand(finishFrom,finishTo),y=rand(5.5,TW-5.5);
+   if(placedF.some(p=>Math.hypot((x-p.x)*.8,y-p.y)<16))continue;     // 피니시 아이템끼리 겹침 방지
+   if(all.some(h=>Math.hypot((x-h.x)*.85,y-h.y)<11))continue;        // 다른 아이템과도 겹침 방지
+   spot={x,y};break}
+  if(!spot)spot={x:lerp(finishFrom,finishTo,finishPool.length>1?(placedF.length?.7:.3):.5),y:TW/2};
+  let h=add(t,spot.x,spot.y,finishRy[t],finishRx[t]||3.2);h.reusable=true;h.finishZone=true;placedF.push(spot)
  }
  return all
 }
@@ -212,6 +268,7 @@ function begin(){if(!assetsReady)return;refreshRoster();if(roster.length<2)retur
 function stop(){if(!['running','countdown','paused'].includes(phase))return;phase='stopped';musicStop(true);stopAt=elapsed;setBanner('경기 중지','');setLock();renderRanks()}
 function pause(){if(phase==='paused'){phase=phaseBeforePause;musicPlay();rafLast=0;setBanner(phase==='countdown'?String(Math.max(1,3-Math.floor(countTime))):'',phase==='countdown'?'준비!':'',phase==='countdown')}else if(phase==='running'||phase==='countdown'){phaseBeforePause=phase;phase='paused';musicStop();setBanner('일시 정지','')}setLock()}
 $('startBtn').onclick=begin;$('pauseBtn').onclick=pause;$('stopBtn').onclick=stop;$('resetBtn').onclick=prepare;
+$('fcSave').onclick=saveResultImage;$('fcAgain').onclick=()=>{$('finishCard').hidden=true;begin()};$('fcClose').onclick=()=>{$('finishCard').hidden=true};
 function effect(r,name,duration){r.effects[name]=elapsed+duration}
 function active(r,name){return (r.effects[name]||0)>elapsed}
 function nameTagFill(r){if(r.finished)return '#a9efd5';if(Object.values(r.effects).some(until=>until>elapsed)||r.flight||r.trip||r.dig||r.dirtRun&&r.dirtRun.until>elapsed||r.pull||r.attract||r.care)return '#ffe369';return '#fffbed'}
@@ -244,7 +301,7 @@ function hit(r,h,pos){if(h.consumed||h.treated||h.caretaker!==null||h.building||
  if(t==='cake'&&(r.itemChoice==='magnet'||active(r,'cake')))return false;
  r.hit.add(h.id);
  if(t==='sweet'){
-  h.consumed=true;let x=r.x,y=r.y,dur=rand(1.25,1.68),speed=WORLD_SPEED*rand(2.30,2.65),travel=Math.min(dur*speed,FINISH_LINE-.6-x);
+  if(!h.reusable)h.consumed=true;let x=r.x,y=r.y,dur=rand(1.25,1.68),speed=WORLD_SPEED*rand(2.30,2.65),travel=Math.min(dur*speed,FINISH_LINE-.6-x);
   dur=Math.min(dur,Math.max(.42,travel/speed));
   haltAt(r,x,y);r.flight={kind:'sweet',start:elapsed,end:elapsed+dur,x,y,toX:x+Math.max(0,travel),toY:clamp(y+rand(-2,2),3,TW-3),height:rand(7.5,10.0)};
   effect(r,'sweet',dur);logEvent(r,t,'고구마 뿡! 날아간다!');sound(165,.16,.05,'sawtooth');sound(590,.12,.025,'triangle',.1);return true
@@ -270,19 +327,19 @@ function hit(r,h,pos){if(h.consumed||h.treated||h.caretaker!==null||h.building||
   logEvent(r,t,'진흙탕에 발이 빠졌어요!','풍덩!');scatter(r,t,13);return true
  }
  if(t==='spring'){h.strikeAt=elapsed;let dir=Math.random()<.5?-1:1,dur=scaled(.043,.34,1.35),dist=dir*rand(27,45);haltAt(r,Math.min(r.x,pos.x-2.9),r.y);r.bounce={start:elapsed,end:elapsed+dur,x:r.x,y:r.y,dx:dist,targetY:clamp(r.y+rand(-4,4),3,TW-3)};r.effects.spring=elapsed+dur;r.face=dir;logEvent(r,t,dir>0?'앞으로 튕겼어요!':'뒤로 튕겼어요!');sound(340,.065,.024,'triangle');return true}
- if(t==='magnet'){r.itemChoice='magnet';h.consumed=true;r.magnet={ready:elapsed+scaled(.012,.13,.32),until:elapsed+scaled(.07,.8,2.3)};effect(r,'magnet',r.magnet.until-elapsed);logEvent(r,t,'자석을 획득했어요!');sound(510,.07,.025,'triangle');return false}
+ if(t==='magnet'){r.itemChoice='magnet';if(!h.reusable)h.consumed=true;r.magnet={ready:elapsed+scaled(.012,.13,.32),until:elapsed+scaled(.07,.8,2.3)};effect(r,'magnet',r.magnet.until-elapsed);logEvent(r,t,'자석을 획득했어요!');sound(510,.07,.025,'triangle');return false}
  if(t==='animal'){let dur=rand(1.65,2.6);h.caretaker=r.id;haltAt(r,pos.x-4.45,pos.y+.1);r.care={hazard:h.id,x:r.x,y:r.y,start:elapsed,until:elapsed+dur};r.effects.animal=r.care.until;logEvent(r,t,'다친 새를 돌보고 있어요!');return true}
  if(t==='shovel'){
-  r.drink=null;r.effects.drink=0;h.consumed=true;let x=pos.x,y=pos.y,dur=rand(.72,1.06);
+  r.drink=null;r.effects.drink=0;if(!h.reusable)h.consumed=true;let x=pos.x,y=pos.y,dur=rand(.72,1.06);
   haltAt(r,x-2.6,y);let pit={id:hazards.length,type:'pit',x,y,rx:4.7,ry:4.2,seed:rand(0,TAU),consumed:false,treated:false,caretaker:null,building:true,owner:r.id};hazards.push(pit);r.hit.add(pit.id);
   r.dig={start:elapsed,end:elapsed+dur,x:r.x,y:r.y,hazard:pit.id,nextDust:elapsed};effect(r,'shovel',dur);logEvent(r,t,'삽으로 구덩이를 파요!');return true
  }
  if(t==='pit'){
   let dur=rand(1.15,2.0);haltAt(r,pos.x,pos.y);r.pitTrap={start:elapsed,end:elapsed+dur,x:pos.x,y:pos.y,toX:pos.x+7.6,hazard:h.id};effect(r,'pit',dur);scatter(r,'pit',10);logEvent(r,t,'구덩이에 빠졌어요!','으악!');return true
  }
- if(t==='drink'){h.consumed=true;let duration=rand(1.9,2.6);r.drink={start:elapsed,until:elapsed+duration};effect(r,'drink',duration);logEvent(r,t,'에너지 충전! 2배 속도');scatter(r,t,10);return false}
- if(t==='bike'){h.consumed=true;let duration=rand(2.5,3.6);r.bike={start:elapsed,until:elapsed+duration};effect(r,'bike',duration);logEvent(r,t,'자전거로 질주해요!');scatter(r,t,8);return false}
- if(t==='cake'){r.itemChoice='cake';h.consumed=true;let pause=scaled(.018,.16,.38),walk=scaled(.065,.52,2.8);haltAt(r,Math.min(r.x,pos.x),r.y);r.cakePauseUntil=elapsed+pause;r.cakeAnchor={x:r.x,y:r.y};r.effects.cake=elapsed+pause+walk;logEvent(r,t,'케이크 먹고 배가 볼록!');return true}
+ if(t==='drink'){if(!h.reusable)h.consumed=true;let duration=rand(1.9,2.6);r.drink={start:elapsed,until:elapsed+duration};effect(r,'drink',duration);logEvent(r,t,'에너지 충전! 2배 속도');scatter(r,t,10);return false}
+ if(t==='bike'){if(!h.reusable)h.consumed=true;let duration=rand(2.5,3.6);r.bike={start:elapsed,until:elapsed+duration};effect(r,'bike',duration);logEvent(r,t,'자전거로 질주해요!');scatter(r,t,8);return false}
+ if(t==='cake'){r.itemChoice='cake';if(!h.reusable)h.consumed=true;let pause=scaled(.018,.16,.38),walk=scaled(.065,.52,2.8);haltAt(r,Math.min(r.x,pos.x),r.y);r.cakePauseUntil=elapsed+pause;r.cakeAnchor={x:r.x,y:r.y};r.effects.cake=elapsed+pause+walk;logEvent(r,t,'케이크 먹고 배가 볼록!');return true}
  return false
 }
 function handleMagnet(r){if(!r.magnet||r.finished||r.care||r.pull||r.bounce||r.hurdle||r.mudTrap||r.dig||r.pitTrap||r.trip||r.flight||r.attract||elapsed<r.magnet.ready||elapsed<r.cakePauseUntil)return;
@@ -294,7 +351,7 @@ function handleMagnet(r){if(!r.magnet||r.finished||r.care||r.pull||r.bounce||r.h
  target.pull={owner:r.id,start:elapsed,end:elapsed+dur,x:target.x,y:target.y,toX:tx,toY:ty};haltAt(target,target.x,target.y);target.face=-1;target.effects.pulled=elapsed+dur;
  links.push({from:r.id,to:target.id,end:elapsed+dur});logEvent(r,'magnet',target.name+'을(를) 끌어당겨요!');target.event={type:'magnet',tag:'끌려간다!',since:elapsed,until:elapsed+dur};sound(620,.06,.027,'triangle')
 }
-function collision(r,oldX,newX){if(!settings.obstacles||r.finished||Math.min(oldX,newX)>COURSE-48)return;
+function collision(r,oldX,newX){if(!settings.obstacles||r.finished||Math.min(oldX,newX)>FINISH_LINE-5)return;
  let crossed=hazards.filter(h=>!h.consumed&&!h.treated&&!h.building&&h.caretaker===null&&!r.hit.has(h.id)&&Math.max(oldX,newX)>=h.x-h.rx&&Math.min(oldX,newX)<=h.x+h.rx&&Math.abs(r.y-h.y)<h.ry).sort((a,b)=>newX>=oldX?a.x-b.x:b.x-a.x);
  for(let h of crossed)if(hit(r,h,hazardPos(h)))break
 }
@@ -372,9 +429,13 @@ for(let r of runners){
  let kick=r.kickUntil>elapsed?r.kickPower:0;
  // Soft pack elasticity: it helps any trailing runner close the gap, but never moves or ranks them directly.
  const gap=Math.max(0,leaderX-r.x),tow=clamp((gap-8)/90,0,.55),leadPenalty=clamp((r.x-medianX-22)/190,0,.20);
+ /* 🏃 v1.6.0 r3 — 뒤처짐 완화: 선두와 간격이 CHEER.gap0 이상 벌어진 하위권 주자에게 ‘응원·슬립스트림’ 보정.
+    급가속·순위 고정이 아니라 간격에 비례해 부드럽게 커지는 점진적 속도 계수다. */
+ const cheerT=clamp((gap/COURSE-CHEER.gap0)/CHEER.gap1,0,1),cheer=cheerT*cheerT*(3-2*cheerT);
  let mult=r.base*r.pace+.10*Math.sin(elapsed*1.9+r.seed)+.052*Math.sin(elapsed*4.0+r.seed2)+tow-leadPenalty+kick;
  let target=walking?baseSpeed*.30:baseSpeed*1.03*paceControl*clamp(mult,.44,2.45);
  if(r.drink)target*=2;else if(r.bike)target*=1.72;
+ if(!walking)target*=1+CHEER.gain*cheer;   // 뒤처질수록 조금씩 더 힘이 나는 응원 보정
  if(r.dirtRun){if(!walking)target=Math.min(target*.60,baseSpeed*.60);if(elapsed>=r.dirtRun.nextDrop){dropDirt(r);r.dirtRun.nextDrop=elapsed+.16}}
  let vAlpha=1-Math.exp(-dt/.16);r.vx=lerp(r.vx,target,vAlpha);if(walking)r.vx=Math.min(r.vx,baseSpeed*.30);let delta=r.vx*dt;r.jump=0;r.bounceZ=0;
  r.x=Math.max(-30,r.x+delta);
@@ -386,10 +447,96 @@ links=links.filter(l=>l.end>elapsed);
 if(runners.every(r=>r.finished))complete();else if(rafNow-rankAt>(fastFinish?45:145)){rankAt=rafNow;renderRanks()}
 if(phase==='running'){let leader=rankOrder()[0],progress=leader?.finished?1:clamp((leader?.x||0)/COURSE,0,1);$('timer').textContent=Math.ceil((1-progress)*settings.distance)+'m';if($('stateText')){if(fastFinish)$('stateText').textContent='빠른 골인 진행';else if(elapsed>=settings.duration)$('stateText').textContent='골인 진행 중'}if($('progressBar'))$('progressBar').style.width=(progress*100)+'%';if($('progressPercent'))$('progressPercent').textContent=Math.floor(progress*100)+'%'}
 }
-let fanfarePlayed=false;
-function playFanfare(){if(fanfarePlayed)return;fanfarePlayed=true;/* 🎺 경기 결과 빵빠레 — 결과(시상대)가 뜰 때 딱 한 번만 */const n=[[523.25,0,.13,.045],[659.25,.13,.13,.045],[783.99,.26,.14,.048],[1046.5,.4,.3,.055],[783.99,.76,.11,.045],[1046.5,.87,.11,.048],[1318.5,.98,.3,.055]];for(let [f,d,len,g] of n)sound(f,len,g,'triangle',d);sound(523.25,.85,.03,'sine',1.22);sound(659.25,.85,.03,'sine',1.22);sound(783.99,.85,.03,'sine',1.22);sound(1046.5,1.3,.035,'sine',1.22)}
+let fanfarePlayed=false,fanfareAudio=null,fanfareMp3Failed=false;
+function playFanfareSynth(){/* 🎺 기존 Web Audio 합성 빵빠레 — mp3 파일을 못 읽는 기기에서만 쓰는 폴백 */const n=[[523.25,0,.13,.045],[659.25,.13,.13,.045],[783.99,.26,.14,.048],[1046.5,.4,.3,.055],[783.99,.76,.11,.045],[1046.5,.87,.11,.048],[1318.5,.98,.3,.055]];for(let [f,d,len,g] of n)sound(f,len,g,'triangle',d);sound(523.25,.85,.03,'sine',1.22);sound(659.25,.85,.03,'sine',1.22);sound(783.99,.85,.03,'sine',1.22);sound(1046.5,1.3,.035,'sine',1.22)}
+function playFanfare(){
+ if(fanfarePlayed)return;fanfarePlayed=true;
+ /* 🎺 v1.6.0 r3 — 결과 발표 빵빠레를 앱 공통 mp3(assets/audio/race-fanfare.mp3)로 통일.
+    · 앱 안(같은 출처 iframe)에서는 부모 CT.audio.fanfare() → 소리 ON/OFF 설정을 따르고 이전 재생을 멈춘 뒤 1회 재생.
+    · race/index.html 을 단독으로 열었을 때는 같은 mp3 를 직접 재생하고, 로드 실패 시에만 합성음으로 폴백. */
+ try{if(window.parent!==window&&window.parent.CT&&window.parent.CT.audio&&typeof window.parent.CT.audio.fanfare==='function'){window.parent.CT.audio.fanfare();return}}catch(e){}
+ if(!settings.sound)return;
+ if(fanfareMp3Failed){playFanfareSynth();return}
+ try{
+  if(!fanfareAudio){fanfareAudio=new Audio('../assets/audio/race-fanfare.mp3');fanfareAudio.preload='auto';fanfareAudio.volume=1;try{fanfareAudio.setAttribute('playsinline','')}catch(e){};fanfareAudio.addEventListener('error',()=>{fanfareMp3Failed=true})}
+  try{fanfareAudio.pause()}catch(e){};fanfareAudio.currentTime=0;
+  const p=fanfareAudio.play();
+  if(p&&typeof p.then==='function')p.catch(()=>{if(fanfareAudio&&(fanfareAudio.error||fanfareAudio.networkState===3)){fanfareMp3Failed=true;playFanfareSynth()}});
+ }catch(e){fanfareMp3Failed=true;playFanfareSynth()}
+}
 function complete(){musicStop(true);phase='finished';finishedElapsed=0;finishedSettleAt=-1;resultShown=false;fanfarePlayed=false;setBanner('');$('timer').textContent='0m';if($('progressPercent'))$('progressPercent').textContent='100%';if($('progressBar'))$('progressBar').style.width='100%';setLock();renderRanks();sound(520,.11,.03,'triangle');sound(660,.1,.03,'triangle',.12)}
-function showResult(){let list=rankOrder(),podium=$('podium');podium.replaceChildren();for(let idx of [1,0,2]){let r=list[idx],slot=document.createElement('div');slot.className='podium-slot';for(let [cls,txt] of [['podium-bubble',['🥇','🥈','🥉'][idx]],['podium-name',r?.name??'—'],['podium-block',String(idx+1)]]){let e=document.createElement('div');e.className=cls;e.textContent=txt;slot.append(e)}podium.append(slot)}$('finishCard').hidden=false;resultShown=true;setBanner('');playFanfare()}
+function resultStamp(){const d=new Date(),wd=['일','월','화','수','목','금','토'],p=n=>String(n).padStart(2,'0');return{iso:d.getFullYear()+'-'+p(d.getMonth()+1)+'-'+p(d.getDate()),kr:d.getFullYear()+'. '+(d.getMonth()+1)+'. '+d.getDate()+'. ('+wd[d.getDay()]+')'}}
+function showResult(){
+ /* v1.6.0 r3 — 결과 팝업: 위 = 1~3위 단상(1위/2위/3위 + 번호+이름) · 아래 = 4위~마지막까지 2~3열 목록 · 📷 이미지 저장 */
+ let list=rankOrder(),podium=$('podium');podium.replaceChildren();
+ for(let idx of [1,0,2]){let r=list[idx],slot=document.createElement('div');slot.className='podium-slot r'+(idx+1)+(r?'':' empty');
+  for(let [cls,txt] of [['podium-bubble',['🥇','🥈','🥉'][idx]],['podium-name',r?(r.fullName||r.name):'—'],['podium-block',(idx+1)+'위']]){let e=document.createElement('div');e.className=cls;e.textContent=txt;slot.append(e)}
+  podium.append(slot)}
+ let meta=$('fcMeta');if(meta){let dt=resultStamp();meta.textContent=dt.kr+' · '+settings.distance+'m · '+list.length+'명'}
+ let rest=$('fcRest');if(rest){rest.replaceChildren();list.slice(3).forEach((r,i)=>{let row=document.createElement('div');row.className='fc-item';row.setAttribute('role','listitem');let rk=document.createElement('span');rk.className='fc-rank';rk.textContent=(i+4)+'위';let who=document.createElement('span');who.className='fc-who';who.textContent=r.fullName||r.name;row.append(rk,who);rest.append(row)});rest.hidden=list.length<=3;rest.scrollTop=0}
+ $('finishCard').hidden=false;resultShown=true;setBanner('');playFanfare()
+}
+/* ── 📷 이미지 저장 — Canvas 2D 로 고해상도(2x) PNG 결과 카드를 직접 그려 즉시 다운로드(외부 라이브러리 0 · CORS 오염 0) ── */
+function rcRR(g,x,y,w,h,r,topOnly){g.beginPath();if(topOnly){g.moveTo(x,y+h);g.lineTo(x,y+r);g.arcTo(x,y,x+r,y,r);g.lineTo(x+w-r,y);g.arcTo(x+w,y,x+w,y+r,r);g.lineTo(x+w,y+h);g.closePath()}else{g.moveTo(x+r,y);g.lineTo(x+w-r,y);g.arcTo(x+w,y,x+w,y+r,r);g.lineTo(x+w,y+h-r);g.arcTo(x+w,y+h,x+w-r,y+h,r);g.lineTo(x+r,y+h);g.arcTo(x,y+h,x,y+h-r,r);g.lineTo(x,y+r);g.arcTo(x,y,x+r,y,r);g.closePath()}}
+function rcEllipsis(g,text,maxW){if(g.measureText(text).width<=maxW)return text;let t=String(text);while(t.length>1&&g.measureText(t+'…').width>maxW)t=t.slice(0,-1);return t+'…'}
+function buildResultCard(){
+ const F='"Malgun Gothic","Noto Sans KR","Apple SD Gothic Neo",system-ui,sans-serif';
+ const list=rankOrder(),stamp=resultStamp(),rest=list.slice(3);
+ const W=1000,PAD=46,INNER=W-PAD*2,HEAD=152,FLOOR=452,GRID_TOP=FLOOR+30,CELL_H=54,GAP_Y=9,GAP_X=14,FOOT=46;
+ const cols=rest.length>9?3:rest.length>3?2:rest.length?1:0,rows=cols?Math.ceil(rest.length/cols):0,gridH=rows?rows*CELL_H+(rows-1)*GAP_Y:0;
+ const H=Math.round((cols?GRID_TOP+gridH:FLOOR)+22+FOOT+PAD*.55),S=2;
+ const out=document.createElement('canvas');out.width=W*S;out.height=H*S;
+ const g=out.getContext('2d');g.scale(S,S);
+ /* 카드 바탕 */
+ g.fillStyle='#F4ECD9';g.fillRect(0,0,W,H);
+ rcRR(g,5,5,W-10,H-10,30);g.fillStyle='#FFFDF5';g.fill();g.lineWidth=6;g.strokeStyle='#393632';g.stroke();
+ /* 제목 + 좌우 체커 깃발 */
+ g.textAlign='center';g.textBaseline='alphabetic';g.fillStyle='#393632';g.font='900 54px '+F;g.fillText('우당탕탕 달리기 결과',W/2,88);
+ const flag=(fx)=>{g.save();g.translate(fx,44);g.fillStyle='#393632';g.fillRect(-3,0,6,40);for(let r=0;r<3;r++)for(let c=0;c<4;c++){g.fillStyle=(r+c)%2?'#393632':'#FFFDF5';g.fillRect(3+c*13,-2+r*13,13,13);g.strokeStyle='#393632';g.lineWidth=1.6;g.strokeRect(3+c*13,-2+r*13,13,13)}g.restore()};
+ flag(120);flag(W-172);
+ /* 날짜 · 거리 · 인원 */
+ g.font='800 25px '+F;g.fillStyle='#8B7454';g.fillText(stamp.kr+'  ·  '+settings.distance+'m  ·  '+list.length+'명',W/2,130);
+ g.strokeStyle='#E3D4B3';g.lineWidth=3;g.setLineDash([4,10]);g.beginPath();g.moveTo(PAD,HEAD-4);g.lineTo(W-PAD,HEAD-4);g.stroke();g.setLineDash([]);
+ /* 1~3위 시상대 (왼쪽 2위 · 가운데 1위 · 오른쪽 3위) */
+ const slotW=246,gapP=26,x0=(W-(slotW*3+gapP*2))/2;
+ g.fillStyle='#F1E4C6';rcRR(g,x0-12,FLOOR+1,slotW*3+gapP*2+24,10,5);g.fill();
+ [[1,118,'#D5DFE9','#B7C4D2','2위'],[0,168,'#FFD65B','#E7A93A','1위'],[2,92,'#E2A173','#C98455','3위']].forEach((c,ci)=>{
+  const idx=c[0],bh=c[1],fill=c[2],medal=c[3],label=c[4],x=x0+ci*(slotW+gapP),top=FLOOR-bh,r=list[idx];
+  rcRR(g,x,top,slotW,bh,14,true);g.fillStyle=fill;g.fill();g.lineWidth=5;g.strokeStyle='#393632';g.stroke();
+  g.fillStyle='#393632';g.font='900 44px '+F;g.textAlign='center';g.textBaseline='middle';g.fillText(label,x+slotW/2,top+bh*.53);
+  if(r){
+   const mx=x+slotW/2,my=top-96;
+   g.beginPath();g.arc(mx,my,27,0,Math.PI*2);g.fillStyle=medal;g.fill();g.lineWidth=4;g.strokeStyle='#393632';g.stroke();
+   g.fillStyle='#393632';g.font='900 32px '+F;g.fillText(String(idx+1),mx,my+1);
+   const nm=r.fullName||r.name;let fs=30;g.font='900 '+fs+'px '+F;while(fs>17&&g.measureText(nm).width>slotW-12){fs--;g.font='900 '+fs+'px '+F}
+   g.fillText(rcEllipsis(g,nm,slotW-8),x+slotW/2,top-44);
+  }else{g.fillStyle='#A08C70';g.font='800 26px '+F;g.fillText('—',x+slotW/2,top-44)}
+ });
+ /* 1~3위 주변 꼬깔·별 장식 */
+ [[86,196,9,'#ef5d60'],[910,230,8,'#469cf0'],[70,320,7,'#37d2aa'],[934,352,9,'#ff9d42'],[270,170,6,'#a77ae5'],[730,176,7,'#f687bd'],[500,166,6,'#ffd65d']].forEach(([x,y,r,c])=>{g.beginPath();g.arc(x,y,r,0,Math.PI*2);g.fillStyle=c;g.fill()});
+ /* 4위 ~ 마지막: 3열(인원 적으면 2·1열) 목록 */
+ if(cols){
+  const cellW=(INNER-GAP_X*(cols-1))/cols;
+  rest.forEach((r,i)=>{const c=i%cols,rw=Math.floor(i/cols),cx=PAD+c*(cellW+GAP_X),cy=GRID_TOP+rw*(CELL_H+GAP_Y);
+   rcRR(g,cx,cy,cellW,CELL_H,12);g.fillStyle=(rw+c)%2?'#FFF7E3':'#FFFCF2';g.fill();g.lineWidth=2.5;g.strokeStyle='#EADDBE';g.stroke();
+   const rt=(i+4)+'위';g.font='900 23px '+F;g.textAlign='center';g.textBaseline='middle';const bw=Math.max(64,g.measureText(rt).width+24);
+   rcRR(g,cx+8,cy+(CELL_H-36)/2,bw,36,9);g.fillStyle='#FFE9AF';g.fill();
+   g.fillStyle='#7A4E11';g.fillText(rt,cx+8+bw/2,cy+CELL_H/2+1);
+   const nm=r.fullName||r.name,room=cellW-bw-30;let fs=27;g.font='850 '+fs+'px '+F;g.textAlign='left';while(fs>15&&g.measureText(nm).width>room){fs--;g.font='850 '+fs+'px '+F}
+   g.fillStyle='#393632';g.fillText(rcEllipsis(g,nm,room),cx+bw+18,cy+CELL_H/2+1);
+  });
+ }
+ /* 꼬리말 */
+ g.textAlign='center';g.textBaseline='alphabetic';g.font='700 20px '+F;g.fillStyle='#A08C70';g.fillText('교실 도구 · 우당탕탕 달리기',W/2,H-PAD*.55-8);
+ return out
+}
+function saveResultImage(){
+ const stamp=resultStamp(),name='우당탕탕달리기_결과_'+stamp.iso+'.png',card=buildResultCard();
+ const click=(url,revoke)=>{const a=document.createElement('a');a.href=url;a.download=name;a.rel='noopener';a.style.display='none';document.body.appendChild(a);a.click();a.remove();if(revoke)setTimeout(()=>{try{URL.revokeObjectURL(url)}catch(e){}},4000)};
+ const dataFallback=()=>{try{click(card.toDataURL('image/png'),false)}catch(e){}};
+ try{if(card.toBlob)card.toBlob(blob=>{if(!blob){dataFallback();return}try{click(URL.createObjectURL(blob),true)}catch(e){dataFallback()}},'image/png');else dataFallback()}catch(e){dataFallback()}
+ const btn=$('fcSave');if(btn){const old=btn.textContent;btn.textContent='✅ 저장했어요!';setTimeout(()=>{if(btn.textContent==='✅ 저장했어요!')btn.textContent=old},1500)}
+}
 function update(dt){if(phase==='countdown'){countTime+=dt;let n=Math.max(1,3-Math.floor(countTime));if(countTime<3&&n!==countSeen){countSeen=n;setBanner(String(n),'준비!',true);sound(450,.095)}if(countTime>=3){phase='running';countTime=0;setBanner('GO!','',true);sound(800,.19,.055,'triangle');setLock();for(let r of runners)r.vx=COURSE/settings.duration*.4}}else if(phase==='running'){if(elapsed>.55)$('statusBanner').hidden=true;let remain=dt;while(remain>1e-6&&phase==='running'){let sub=Math.min(.035,remain);step(sub);remain-=sub}}else if(phase==='finished'){finishedElapsed+=dt;for(let r of runners)settleFinisher(r,dt);let settled=runners.every(r=>!r.finishWalk);if(settled&&finishedSettleAt<0)finishedSettleAt=finishedElapsed;if(!resultShown&&settled&&finishedSettleAt>=0&&finishedElapsed-finishedSettleAt>=1.05)showResult()}
 if(phase==='running'||phase==='finished'||phase==='countdown'){simTime+=dt;for(let p of particles){p.age+=dt;p.x+=p.vx*dt;p.y+=p.vy*dt;p.z=Math.max(0,p.z+p.vz*dt);p.vz-=18*dt}particles=particles.filter(p=>p.age<p.life);let list=rankOrder(),target=12;if(phase==='running'||phase==='finished')target=cameraAnchor(list);camera=lerp(camera,target,1-Math.exp(-dt*17))}}
 let view={s:8,cx:500,cy:380};
