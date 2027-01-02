@@ -13,13 +13,13 @@
 <link rel="manifest" href="manifest.json">
 <link rel="icon" href="icons/icon-192.png?v=120" sizes="192x192" type="image/png">
 <link rel="apple-touch-icon" href="icons/apple-touch-icon.png?v=120">
-<link rel="stylesheet" href="css/style-v140.css?v=1.4.0-r2">
+<link rel="stylesheet" href="css/style-v150.css?v=1.5.0">
 <script>
 /* 버전 안전장치: 새 서비스워커가 활성화됐는데 이 페이지가 다른 버전이면 한 번 새로고침해
    HTML·CSS·JS가 항상 같은 버전으로 맞춰지게 한다. (구 캐시와 새 HTML이 섞여 빈 화면이 되는 것 방지) */
 (function () {
   if (!('serviceWorker' in navigator)) return;
-  var BUILD = 'classtools-v1.4.0-r2', reloading = false;
+  var BUILD = 'classtools-v1.5.0', reloading = false;
   navigator.serviceWorker.addEventListener('message', function (e) {
     var d = e.data || {};
     if (d.type === 'ct-sw-activated' && d.cache && d.cache !== BUILD && !reloading) {
@@ -42,6 +42,7 @@
       <button class="rail-item" data-tab="notice"><span class="ri-ico">📋</span><span class="ri-lbl">알림장</span></button>
       <button class="rail-item" data-tab="pick"><span class="ri-ico">🎲</span><span class="ri-lbl">발표 뽑기</span></button>
       <button class="rail-item" data-tab="clean"><span class="ri-ico">🧹</span><span class="ri-lbl">청소·역할</span></button>
+      <button class="rail-item" data-tab="screen"><span class="ri-ico">🖥️</span><span class="ri-lbl">화면</span></button>
     </nav>
     <button class="rail-set" id="btnSettings" title="설정" aria-label="설정">⚙️</button>
   </aside>
@@ -472,7 +473,6 @@
             </div>
             <div class="cln-ringwrap">
               <div class="cln-center">
-                <div class="cln-label" id="clnLabel">• 남은 시간</div>
                 <div class="cln-time" id="clnTime">07:00</div>
                 <div class="cln-chips">
                   <span class="cln-chip" id="clnChip">총 7분</span>
@@ -485,10 +485,9 @@
               <button class="btn round-btn" id="clnReset" title="초기화" aria-label="초기화">↺</button>
             </div>
             <div class="cln-note-wide">
-              <label class="cln-note-lbl" for="clnNoteArea">📝 추가 안내</label>
               <div class="cln-note-wrap" id="clnNoteWrap">
                 <div class="cln-note-mirror" id="clnNoteMirror" aria-hidden="true"></div>
-                <textarea class="cln-note-area" id="clnNoteArea" placeholder="+ 안내 메모" spellcheck="false"></textarea>
+                <textarea class="cln-note-area" id="clnNoteArea" spellcheck="false" aria-label="안내 메모"></textarea>
               </div>
             </div>
           </div>
@@ -538,6 +537,35 @@
         </div>
       </section>
 
+      <!-- ⑦ 화면 — 타임별 교실 TV 화면 (문구 바로 수정 · 화면 끄기) -->
+      <section class="tab-panel" id="tab-screen" data-panel="screen">
+        <div class="scr-wrap">
+          <div class="scr-bar bar-card">
+            <div class="scr-head">
+              <span class="t-ico">🖥️</span>
+              <h2>화면</h2>
+            </div>
+            <div class="seg scr-tabs" id="scrTabs" role="tablist" aria-label="타임별 화면"></div>
+            <button class="pill-btn scr-off-btn" id="scrOff" type="button" title="화면을 꺼요 — 아무 곳이나 누르면 다시 켜져요">🌙 화면 끄기</button>
+          </div>
+          <div class="scr-stage" id="scrStage">
+            <div class="scr-screen" id="scrScreen">
+              <div class="scr-clockcol">
+                <div class="scr-date" id="scrDate">1월 2일 토요일</div>
+                <div class="scr-clock" id="scrClock"><span class="scr-ampm" id="scrAmpm">오전</span><span class="scr-hm" id="scrHm">08:42</span></div>
+                <div class="scr-chip" id="scrChip">아침</div>
+              </div>
+              <div class="scr-msgcol">
+                <div class="scr-title" id="scrTitle" contenteditable="true" spellcheck="false" role="textbox" aria-label="화면 제목 (눌러서 고치기)" data-ph="제목을 써 넣으세요"></div>
+                <div class="scr-items" id="scrItems"></div>
+                <button class="scr-add" id="scrAdd" type="button">＋ 안내 줄 추가</button>
+              </div>
+            </div>
+            <div class="scr-hint">💡 글자를 눌러 바로 고치면 저절로 저장돼요</div>
+          </div>
+        </div>
+      </section>
+
     </main>
   </div>
 
@@ -550,26 +578,45 @@
     <button class="bn-item" data-tab="notice"><span class="bn-ico">📋</span><span class="bn-lbl">알림장</span></button>
     <button class="bn-item" data-tab="pick"><span class="bn-ico">🎲</span><span class="bn-lbl">발표 뽑기</span></button>
     <button class="bn-item" data-tab="clean"><span class="bn-ico">🧹</span><span class="bn-lbl">청소·역할</span></button>
+    <button class="bn-item" data-tab="screen"><span class="bn-ico">🖥️</span><span class="bn-lbl">화면</span></button>
   </nav>
+</div>
+
+<!-- 화면 끄기 — 전체 블랙아웃 (아무 곳이나 누르거나 Esc 로 복귀) -->
+<div class="scr-black" id="scrBlack" hidden role="button" tabindex="-1" aria-label="화면이 꺼졌어요 — 누르면 다시 켜져요">
+  <span class="scr-black-dot"></span>
+</div>
+
+<!-- ⏰ 타이머 종료 — 교실용 큰 시각 알림 (누르면 닫힘) -->
+<div class="tdone" id="timerDone" hidden role="button" tabindex="-1" aria-label="시간 종료 — 누르면 닫혀요">
+  <div class="tdone-ring" aria-hidden="true"></div>
+  <div class="tdone-card">
+    <div class="tdone-bell">⏰</div>
+    <div class="tdone-title">시간 종료!</div>
+    <div class="tdone-sub" id="timerDoneSub">활동 시간이 끝났어요!</div>
+    <div class="tdone-tap">화면을 누르면 닫혀요</div>
+  </div>
 </div>
 
 <!-- 모달·토스트 자리 -->
 <div class="modal-root" id="modalRoot"></div>
 <div class="toast-root" id="toastRoot" aria-live="polite"></div>
 
-<script src="js/v140/util.js?v=1.4.0-r2"></script>
-<script src="js/v140/audio.js?v=1.4.0-r2"></script>
-<script src="js/v140/prewarn.js?v=1.4.0-r2"></script>
-<script src="js/v140/sprites.js?v=1.4.0-r2"></script>
-<script src="js/v140/timer.js?v=1.4.0-r2"></script>
-<script src="js/v140/checklist.js?v=1.4.0-r2"></script>
-<script src="js/v140/board.js?v=1.4.0-r2"></script>
-<script src="js/v140/notice.js?v=1.4.0-r2"></script>
-<script src="js/v140/drop-engine.js?v=1.4.0-r2"></script>
-<script src="js/v140/drop-game.js?v=1.4.0-r2"></script>
-<script src="js/v140/picker.js?v=1.4.0-r2"></script>
-<script src="js/v140/clean.js?v=1.4.0-r2"></script>
-<script src="js/v140/settings.js?v=1.4.0-r2"></script>
-<script src="js/v140/app.js?v=1.4.0-r2"></script>
+<script src="js/v150/util.js?v=1.5.0"></script>
+<script src="js/v150/audio.js?v=1.5.0"></script>
+<script src="js/v150/prewarn.js?v=1.5.0"></script>
+<script src="js/v150/donealert.js?v=1.5.0"></script>
+<script src="js/v150/sprites.js?v=1.5.0"></script>
+<script src="js/v150/timer.js?v=1.5.0"></script>
+<script src="js/v150/checklist.js?v=1.5.0"></script>
+<script src="js/v150/board.js?v=1.5.0"></script>
+<script src="js/v150/notice.js?v=1.5.0"></script>
+<script src="js/v150/drop-engine.js?v=1.5.0"></script>
+<script src="js/v150/drop-game.js?v=1.5.0"></script>
+<script src="js/v150/picker.js?v=1.5.0"></script>
+<script src="js/v150/clean.js?v=1.5.0"></script>
+<script src="js/v150/settings.js?v=1.5.0"></script>
+<script src="js/v150/screen.js?v=1.5.0"></script>
+<script src="js/v150/app.js?v=1.5.0"></script>
 </body>
 </html>
