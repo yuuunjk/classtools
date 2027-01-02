@@ -142,5 +142,5 @@
   };
 
   /* ─── 공용 색 팔레트 ─── */
-  CT.NOTICE_COLORS = { white: '#FFF8E7', yellow: '#F7D964', pink: '#F7A6BC', mint: '#93E2BA' };
+  CT.NOTICE_COLORS = { white: '#FFF8E7', yellow: '#F7D964', blue: '#8FD0FF' };
 })();

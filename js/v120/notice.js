@@ -4,7 +4,15 @@
   const $ = CT.$;
   const SCALES = [0.75, 0.85, 1, 1.15, 1.3, 1.5];   // (구 % 설정 호환용)
   const FONT_SIZES = [18, 22, 26, 30, 34, 38, 44, 50, 56, 64, 72, 84];
-  const COLORS = ['white', 'yellow', 'pink', 'mint'];
+  const COLORS = ['white', 'yellow', 'blue'];          // v1.4.0: 흰 · 노 · 파 3색만 (별 강조는 분홍)
+  function fixColor(c) {
+    if (COLORS.includes(c)) return c;
+    if (c === 'pink') return 'yellow';                // 예전 분홍 글씨 → 노랑
+    if (c === 'mint') return 'blue';                  // 예전 민트 글씨 → 파랑
+    return 'white';
+  }
+  /* 분홍 별 (⭐ 대신 선명한 분홍 별 SVG) */
+  const STAR_SVG = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.3l2.85 5.8 6.4.93-4.63 4.5 1.1 6.38L12 16.9l-5.72 3.01 1.1-6.38L2.75 9.03l6.4-.93z" fill="#FF6FA8" stroke="#FFD0E3" stroke-width="1.35" stroke-linejoin="round"/></svg>';
   function defaultFontPx() {
     const w = window.innerWidth || 1368;
     return w <= 700 ? 24 : (w <= 1039 ? 34 : 38);
@@ -32,7 +40,7 @@
       if (Number.isFinite(Number(p.fontPx))) S.fontPx = snapFont(CT.clamp(Number(p.fontPx), 16, 96));
       else if (Number.isInteger(p.scaleIdx)) S.fontPx = snapFont(defaultFontPx() * SCALES[CT.clamp(p.scaleIdx, 0, SCALES.length - 1)]); // 구 % 설정 → px 변환
       if (typeof p.numbering === 'boolean') S.numbering = p.numbering;
-      if (COLORS.includes(p.color)) S.color = p.color;
+      if (p.color) S.color = fixColor(p.color);
     }
   })();
   function savePrefs() { CT.store.set('ct_notice_prefs_v1', { fontPx: S.fontPx, numbering: S.numbering, color: S.color }); }
@@ -46,7 +54,7 @@
   function loadDate() {
     const d = S.data[S.dateKey];
     S.lines = (d && Array.isArray(d.lines) && d.lines.length)
-      ? d.lines.map((l) => ({ text: String(l.text || ''), color: COLORS.includes(l.color) ? l.color : 'white', check: !!l.check, star: !!l.star }))
+      ? d.lines.map((l) => ({ text: String(l.text || ''), color: fixColor(l.color), check: !!l.check, star: !!l.star }))
       : [newLine('', S.color)];
     S.active = -1;
   }
@@ -59,16 +67,37 @@
   function renderLines(focusIdx, caret) {
     els.lines.innerHTML = S.lines.map((l, i) => `
       <div class="nt-line ${S.numbering ? '' : 'no-num'}${l.star ? ' star' : ''}" data-i="${i}" data-color="${l.color}">
-        <button class="nt-line-star" type="button" aria-pressed="${l.star ? 'true' : 'false'}" title="중요 항목 별표" aria-label="중요 항목 별표">${l.star ? '⭐' : ''}</button>
+        <button class="nt-line-star" type="button" aria-pressed="${l.star ? 'true' : 'false'}" title="중요 항목 별표" aria-label="중요 항목 별표">${l.star ? STAR_SVG : ''}</button>
         <span class="nt-line-num">${i + 1}.</span>
         <div class="nt-text" contenteditable="plaintext-only" spellcheck="false" style="font-size:${S.fontPx}px">${CT.esc(l.text)}</div>
         <button class="nt-line-del" type="button" title="이 줄 지우기" aria-label="이 줄 지우기">✕</button>
       </div>`).join('');
     els.lines.classList.toggle('has-star', S.lines.some((l) => l.star));
+    applyFontInline();
     if (focusIdx != null && focusIdx >= 0) {
       const el = els.lines.querySelector(`.nt-line[data-i="${focusIdx}"] .nt-text`);
       if (el) focusText(el, caret);
     }
+  }
+  /* 글씨 크기(A−/A+)를 어떤 CSS 규칙도 덮어쓰지 못하게 모든 줄·번호·별에 인라인 important 로 직접 지정 */
+  function applyFontInline() {
+    const px = S.fontPx;
+    if (els.panel) els.panel.style.setProperty('--ntfsz', px + 'px', 'important');
+    if (!els.lines) return;
+    els.lines.querySelectorAll('.nt-line').forEach((ln) => {
+      ln.style.setProperty('--ntfsz', px + 'px', 'important');
+      const t = ln.querySelector('.nt-text');
+      if (t) { t.style.setProperty('font-size', px + 'px', 'important'); t.style.setProperty('line-height', '1.32', 'important'); }
+      const num = ln.querySelector('.nt-line-num');
+      if (num) num.style.setProperty('font-size', (px * 0.8).toFixed(1) + 'px', 'important');
+      const st = ln.querySelector('.nt-line-star');
+      if (st) {
+        st.style.setProperty('font-size', (px * 0.58).toFixed(1) + 'px', 'important');
+        st.style.setProperty('width', Math.round(px * 1.02) + 'px', 'important');
+        st.style.setProperty('height', Math.round(px * 1.32) + 'px', 'important');
+        st.style.setProperty('min-width', '26px', 'important');
+      }
+    });
   }
   function focusText(el, caret) {
     el.focus();
@@ -86,10 +115,9 @@
     els.colors.querySelectorAll('button').forEach((b) => b.classList.toggle('on', b.dataset.ncolor === S.color));
   }
   function syncScaleUI() {
-    els.panel.style.setProperty('--ntfsz', S.fontPx + 'px');
+    els.panel.style.setProperty('--ntfsz', S.fontPx + 'px', 'important');
     els.fontVal.textContent = S.fontPx + 'px';
-    /* 안전장치 — CSS 변수 상속이 어떤 브라우저·캐시에서 빠져도 본문 글자 크기는 바로 바뀌게 직접 지정 */
-    if (els.lines) els.lines.querySelectorAll('.nt-text').forEach((t) => { t.style.fontSize = S.fontPx + 'px'; });
+    applyFontInline();
   }
   function syncNumUI() {
     els.numToggle.textContent = S.numbering ? '1. 번호 ON' : '1. 번호 OFF';
@@ -180,7 +208,7 @@
         if (!S.lines[i]) return;
         S.lines[i].star = !S.lines[i].star;
         lineEl.classList.toggle('star', S.lines[i].star);
-        star.textContent = S.lines[i].star ? '⭐' : '';
+        star.innerHTML = S.lines[i].star ? STAR_SVG : '';
         star.setAttribute('aria-pressed', S.lines[i].star ? 'true' : 'false');
         els.lines.classList.toggle('has-star', S.lines.some((l) => l.star));
         saveData();

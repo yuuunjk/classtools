@@ -247,7 +247,7 @@
     if (m === 'pomo') ensurePieLoop();
 
     if (els.timeInputs) els.timeInputs.hidden = true;
-    if (els.center) els.center.hidden = false;   // r4: 파이 모드에서도 원판 가운데에 남은 시간을 크게 보여 준다
+    if (els.center) els.center.hidden = false;
     els.time.hidden = false;
     if (m === 'digital') {
       const d = S.digital;
@@ -265,16 +265,15 @@
       const p = S.pomo;
       const total = pomoTotal(p.phase);
       const rem = p.running ? Math.max(0, p.endAt - Date.now()) : p.remaining;
-      const idle = !p.running && rem === total;
       drawPie(rem, p.phase);
-      els.label.hidden = false;
-      els.label.textContent = p.phase === 'break' ? '• ☕ 휴식 시간' : '• 남은 시간';
-      els.time.hidden = false;
-      els.time.textContent = fmt(rem);
+      /* v1.4.0: 파이 타이머는 원판(색칠·바늘)만으로 시간을 보여 준다 — 가운데 디지털 남은 시간 제거 */
+      if (els.center) els.center.hidden = true;
+      els.time.hidden = true;
       els.timeInputs.hidden = true;
       els.start.textContent = p.running ? '⏸ 일시정지' : (rem < total && rem > 0 ? '▶ 계속' : '▶ 시작');
       els.skip.textContent = '⏭ 건너뛰기';
       els.prog.style.stroke = p.phase === 'focus' ? '#F4A928' : '#63B98A';
+      if (rem <= 0 && !p.running) { els.label.hidden = false; els.label.textContent = '• 시간 완료!'; }
     } else {
       const w = S.sw;
       const el = w.running ? w.elapsed + (Date.now() - w.startAt) : w.elapsed;

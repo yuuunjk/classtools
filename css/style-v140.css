@@ -1,5 +1,5 @@
 /* ═══════════════════════════════════════════════════════════
-   교실 도구 · class-tools v1.3.0
+   교실 도구 · class-tools v1.4.0
    크림·베이지 톤(#FAF4E6 + 도트 그리드 / #FFFDF9 카드 / 버터 앰버 포인트)
    ═══════════════════════════════════════════════════════════ */
 @font-face{
@@ -1641,4 +1641,211 @@ body.focus-clean .pw-slot{display:none!important}
   .ck-grid.group-mode.low{grid-template-columns:1fr;overflow-y:auto}
   .cln-title-row{padding:0}
   .cln-left .cln-title-input{font-size:clamp(24px, 7vw, 34px);padding:1px 6px 3px}
+}
+
+/* ═══════════════════════════════════════════════════════════════
+   v1.4.0 대정돈
+   ① 디지털 시계 대형화·문구 삭제·12/24시간 아래로·날짜 확대
+   ② 체크리스트 중앙 정렬 · 항목 추가/삭제 · 모둠 2×2 카드(컴팩트)
+   ④ 알림장 — 분홍 별 강조 · 흰·노·파 3색 · 빈칸→번호→입력→삭제
+   ⑤ 발표 뽑기 — 통합 모둠 뽑기(룰렛·동물 달리기·레이싱) · 개인 이름 카드
+   ═══════════════════════════════════════════════════════════════ */
+
+/* ───── ① 디지털 시계 ───── */
+.tm-dclock{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:clamp(8px,2.2vh,20px);flex:1;min-height:0;width:100%;padding:0 4px}
+.dc-date{
+  font-size:clamp(22px, min(4.6vh, 7.6vw), 46px);font-weight:700;color:#7A5113;background:var(--amber-ll);
+  border:1.5px solid var(--amber-edge);border-radius:999px;padding:5px 26px 7px;white-space:nowrap;line-height:1.15;
+  box-shadow:0 2px 6px rgba(224,164,60,.16);
+}
+.dc-time{
+  display:flex;align-items:baseline;justify-content:center;gap:.06em;font-size:min(30vh, 20vw);font-weight:700;line-height:1;
+  color:#3A2A18;letter-spacing:-.035em;font-variant-numeric:tabular-nums;white-space:nowrap;max-width:100%;
+}
+.dc-time .ampm{font-size:.32em;color:#B0650A;font-weight:700;letter-spacing:-.01em}
+.dc-time.no-ampm .ampm{display:none}
+.dc-bar{display:flex;align-items:center;justify-content:center;gap:10px;flex-wrap:wrap}
+.dc-toggle{font-size:clamp(14px,2.2vh,18px);padding:9px 24px;border-radius:999px}
+.dc-sub{display:none}
+
+/* ───── 파이 타이머 — 가운데 디지털 남은 시간 제거(원판만) ───── */
+.tm-ringwrap.pie-mode .tm-center{display:none!important}
+
+/* ───── ② 체크리스트 ───── */
+.ck-add-btn{font-size:12px;padding:6px 12px}
+.ck-add-btn:disabled{opacity:.45}
+.ck-grid{
+  display:grid;grid-template-columns:repeat(4,minmax(0,1fr));grid-auto-rows:minmax(0,1fr);
+  justify-content:center;align-content:center;align-items:center;gap:10px;width:100%;min-height:0;
+}
+.ck-grid .ck-col{align-self:center;height:fit-content;max-height:100%;min-height:0}
+.ck-grid .ck-col-head .ck-del{color:#C9866A;font-size:15px;font-weight:700}
+.ck-grid .ck-col-head .ck-del:hover{background:#FFE2DC;color:#C24A3C;border-color:#F3C0B8}
+/* 개인 — 항목 수에 맞춘 균형: 1=큼직하게 중앙 · 2=나란히 · 3~4=한 줄 · 5~6=3열 2줄 · 7~8=4열 2줄 */
+.ck-grid.mode-person[data-n="1"]{grid-template-columns:minmax(0,760px)}
+.ck-grid.mode-person[data-n="1"] .ck-names{grid-template-columns:repeat(3,minmax(0,1fr))}
+.ck-grid.mode-person[data-n="2"]{grid-template-columns:repeat(2,minmax(0,1fr));max-width:1060px;margin:0 auto}
+.ck-grid.mode-person[data-n="2"] .ck-names{grid-template-columns:repeat(3,minmax(0,1fr))}
+.ck-grid.mode-person[data-n="3"]{grid-template-columns:repeat(3,minmax(0,1fr))}
+.ck-grid.mode-person[data-n="4"]{grid-template-columns:repeat(4,minmax(0,1fr))}
+.ck-grid.mode-person[data-n="5"],.ck-grid.mode-person[data-n="6"]{grid-template-columns:repeat(3,minmax(0,1fr));max-width:1160px;margin:0 auto}
+.ck-grid.mode-person[data-n="7"],.ck-grid.mode-person[data-n="8"]{grid-template-columns:repeat(4,minmax(0,1fr));grid-template-rows:repeat(2,minmax(0,1fr))}
+/* 모둠 — 카드 자체의 배열: 1=중앙 1개 · 2=가로 2개 중앙 · 3~4=2×2 중앙 · 5~6=3×2 · 7~8=4×2 */
+.ck-grid.group-mode{
+  width:100%;max-width:1080px;margin:0 auto;gap:12px;
+  grid-template-columns:repeat(2,minmax(0,1fr));grid-template-rows:repeat(2,minmax(0,1fr));grid-auto-rows:unset;
+}
+.ck-grid.group-mode .ck-col{align-self:stretch;height:auto;max-height:100%}
+.ck-grid.group-mode[data-n="1"]{grid-template-columns:minmax(0,780px);grid-template-rows:minmax(0,1fr)}
+.ck-grid.group-mode[data-n="2"]{grid-template-columns:repeat(2,minmax(0,1fr));grid-template-rows:minmax(0,1fr);max-width:960px}
+.ck-grid.group-mode[data-n="3"],.ck-grid.group-mode[data-n="4"]{grid-template-columns:repeat(2,minmax(0,1fr));grid-template-rows:repeat(2,minmax(0,1fr))}
+.ck-grid.group-mode[data-n="5"],.ck-grid.group-mode[data-n="6"]{grid-template-columns:repeat(3,minmax(0,1fr));grid-template-rows:repeat(2,minmax(0,1fr));max-width:1280px;gap:10px}
+.ck-grid.group-mode[data-n="7"],.ck-grid.group-mode[data-n="8"]{grid-template-columns:repeat(4,minmax(0,1fr));grid-template-rows:repeat(2,minmax(0,1fr));max-width:1380px;gap:10px}
+/* 모둠 카드 안 — 컴팩트·깔끔한 모둠 버튼 */
+.ck-grid.group-mode .ck-col{padding:10px 12px 12px;border-radius:18px}
+.ck-grid.group-mode .ck-col-head{height:36px;gap:7px}
+.ck-grid.group-mode .ck-badge{width:29px;height:29px;font-size:16.5px;border-radius:10px}
+.ck-grid.group-mode .ck-col-title{font-size:18px;height:32px;line-height:32px}
+.ck-grid.group-mode .ck-mini{width:26px;height:26px;font-size:14px}
+.ck-grid.group-mode .ck-col-count{height:26px;margin:1px 0 6px;padding:0 2px}
+.ck-grid.group-mode .ck-col-count b{font-size:19px}
+.ck-grid.group-mode .ck-col-count span{font-size:13px}
+.ck-grid.group-mode .ck-col-count .ck-bar{height:7px}
+.ck-grid.group-mode .ck-names,
+.ck-grid.group-mode.many .ck-names{
+  grid-template-columns:repeat(var(--gcols,2),minmax(0,1fr));
+  grid-auto-rows:minmax(36px, clamp(42px, 6.2vh, 58px));
+  gap:8px 9px;align-content:center;padding:2px;
+}
+.ck-grid.group-mode .stu,
+.ck-grid.group-mode.many .stu{height:100%;min-height:36px;font-size:clamp(15px, 2.05vh, 21px);border-radius:13px;border-width:2px;padding:0 6px}
+.ck-grid.group-mode .stu-num{display:none}
+/* 저학년 낮게 보기 */
+.ck-grid.low{align-content:end;align-items:end;grid-auto-rows:auto}
+.ck-grid.low .ck-col{align-self:end;height:auto;max-height:none}
+.ck-grid.group-mode.low{align-content:center;align-items:stretch;grid-auto-rows:unset}
+.ck-grid.group-mode.low .ck-col{align-self:stretch;height:auto}
+
+/* ───── ④ 알림장 — 분홍 별 강조 · 흰·노·파 ───── */
+.nt-colors>button[data-ncolor="blue"] i{background:#8FD0FF}
+.nt-tray .c3{background:#8FD0FF}
+.nt-line-star{padding:0;background:transparent}
+.nt-line-star svg{width:calc(var(--ntfsz) * .72);height:calc(var(--ntfsz) * .72);display:block;filter:drop-shadow(0 0 6px rgba(255,112,170,.65))}
+.nt-line-star::before{content:"☆";color:rgba(255,168,204,.85)}
+.nt-line:hover .nt-line-star::before,.nt-line-star:focus-visible::before{opacity:1}
+.nt-line.star .nt-line-star::before{content:none}
+.nt-line.star{background:linear-gradient(90deg, rgba(255,122,176,.24), rgba(255,122,176,.07) 62%, rgba(255,122,176,0) 100%);box-shadow:inset 3px 0 0 rgba(255,112,170,.95)}
+.nt-line.star .nt-line-num{color:#FFA9CC}
+.nt-line.star .nt-text,
+.nt-line.star[data-color="white"] .nt-text,
+.nt-line.star[data-color="yellow"] .nt-text,
+.nt-line.star[data-color="blue"] .nt-text{color:#FFB3D2;text-shadow:0 2px 0 rgba(0,0,0,.2), 0 0 12px rgba(255,120,175,.45)}
+.nt-line[data-color="blue"] .nt-text{color:#8FD0FF}
+
+/* ───── ⑤ 발표 뽑기 — 상단 바(게임 선택 · 소리 높이 맞춤) ───── */
+.pk-bar{gap:8px}
+.pk-sound{margin-left:auto}
+.pk-bar .seg.pk-games{height:40px;padding:3px;align-items:stretch;box-sizing:border-box;flex:none}
+.pk-bar .seg.pk-games>button{display:inline-flex;align-items:center;padding:0 15px;font-size:13px;line-height:1;border-radius:999px}
+.pk-bar .pk-sound{height:40px;padding:0 16px;font-size:12.5px;border-radius:999px;box-sizing:border-box;line-height:1;display:inline-flex;align-items:center;justify-content:center}
+/* 모둠 수 2~8 원탭 영역 — 여백 넉넉하게 */
+.pk-gpick{padding:8px 14px 8px 18px;gap:9px}
+.pk-gpick .gp-lbl{font-size:13px;margin-right:4px}
+.pk-gpick button{width:38px;height:38px;font-size:17px;border-radius:11px}
+.pk-gpick.pk-wgpick{position:static;transform:none;padding:6px 14px 6px 18px;gap:7px}
+.pk-gpick.pk-wgpick .gp-lbl{font-size:12.5px}
+.pk-gpick.pk-wgpick button{width:34px;height:34px;font-size:15px;border-radius:10px}
+
+/* ───── ⑤ 개인 뽑기 — 🎴 이름 카드 ───── */
+.pk-arena-card{
+  display:flex;flex-direction:column;
+  background:radial-gradient(circle at 50% 28%, #FFFBF0 0%, #FFF4DE 55%, #F8E4BE 100%);border-color:#E7C78E;
+}
+.cd-top{position:relative;z-index:5;display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding:10px 14px 2px;flex:none}
+.cd-live{margin-left:auto}
+.cd-stage{flex:1;min-height:0;display:flex;align-items:center;justify-content:center;padding:8px 16px 4px;overflow:hidden}
+.cd-grid{
+  width:100%;height:100%;max-width:1120px;margin:0 auto;
+  display:grid;grid-template-columns:repeat(var(--cdc,6),minmax(0,1fr));grid-template-rows:repeat(var(--cdr,4),minmax(0,1fr));
+  gap:clamp(6px,1.2vh,12px);align-content:stretch;justify-content:center;
+}
+.cd-empty{grid-column:1/-1;align-self:center;justify-self:center;font-size:15px;font-weight:700;color:var(--sub);background:#FFFDF7;border:1.5px dashed var(--line2);border-radius:14px;padding:14px 22px}
+.cd-card{
+  position:relative;perspective:900px;font-size:var(--cdf,22px);min-width:0;min-height:0;padding:0;border:0;background:none;
+  transition:transform .22s cubic-bezier(.3,1.4,.5,1),opacity .25s;z-index:1;
+}
+.cd-card-in{position:absolute;inset:0;transform-style:preserve-3d;transition:transform .42s cubic-bezier(.3,1.3,.5,1)}
+.cd-card.peek .cd-card-in,.cd-card.flip .cd-card-in{transform:rotateY(180deg)}
+.cd-face{
+  position:absolute;inset:0;backface-visibility:hidden;-webkit-backface-visibility:hidden;border-radius:14px;
+  display:flex;flex-direction:column;align-items:center;justify-content:center;gap:.05em;overflow:hidden;
+  box-shadow:0 4px 10px rgba(120,80,40,.2);
+}
+.cd-back{background:linear-gradient(160deg,#FFE5AE 0%,#F7C77A 55%,#E9AA5C 100%);border:2px solid #E0A24E}
+.cd-back::before{content:"";position:absolute;inset:5px;border-radius:10px;border:1.5px dashed rgba(255,255,255,.6);pointer-events:none}
+.cd-back-ico{font-size:1.35em;line-height:1;filter:drop-shadow(0 2px 2px rgba(120,70,10,.25))}
+.cd-front{transform:rotateY(180deg);background:#FFFDF6;border:2px solid var(--cc,#F2C66D);gap:.08em}
+.cd-front .cd-num{font-size:.6em;line-height:1;color:#fff;background:var(--cc,#F2A51E);border-radius:999px;padding:.1em .55em;font-weight:700;font-variant-numeric:tabular-nums}
+.cd-front .cd-name{font-size:1.12em;line-height:1.08;font-weight:700;color:#3B2A1A;white-space:nowrap;max-width:94%;overflow:hidden;text-overflow:ellipsis;letter-spacing:-.02em}
+.cd-front .cd-crown{display:none;position:absolute;top:.02em;left:.1em;transform:rotate(-12deg);font-size:.62em;line-height:1}
+.cd-card.shake .cd-card-in{animation:cdShake .18s linear infinite}
+@keyframes cdShake{0%{transform:rotate(-2.5deg) translateY(0)}50%{transform:rotate(2.5deg) translateY(-3px)}100%{transform:rotate(-2.5deg) translateY(0)}}
+.cd-card.peek .cd-card-in{animation:cdPeek .2s ease-out}
+@keyframes cdPeek{0%{transform:rotateY(120deg) scale(.94)}100%{transform:rotateY(180deg) scale(1)}}
+.cd-card.dim{opacity:.38}
+.cd-card.win{transform:scale(1.08);z-index:4}
+.cd-card.win .cd-card-in{transition:transform .5s cubic-bezier(.2,1.5,.4,1)}
+.cd-card.win .cd-front{box-shadow:0 0 0 3px #FFD26A, 0 0 26px rgba(255,186,56,.9), 0 8px 18px rgba(120,70,10,.3);border-color:#F0A020;background:linear-gradient(180deg,#FFFDF6,#FFF3D2)}
+.cd-card.win .cd-crown{display:block}
+.cd-card.win .cd-name{color:#8A3C00}
+.cd-card.win .cd-num{background:#F0A020}
+.cd-say{flex:none;text-align:center;font-size:clamp(14px,2.1vh,18px);font-weight:700;color:#5B452C;padding:4px 14px 0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.cd-say.on{color:#B35A00}
+.cd-ctrl{flex:none;display:flex;align-items:center;justify-content:center;gap:10px;padding:8px 14px 12px;flex-wrap:wrap}
+.cd-ctrl .dr-c-btn{padding:10px 24px;font-size:16px}
+.cd-picked-reset{background:#FFEDEA!important;color:#C24A3C!important;border-color:#F3C0B8!important;font-size:12px!important;padding:6px 11px!important}
+
+/* ───── 반응형 v1.4.0 ───── */
+@media (max-width:1039px){
+  .ck-grid.mode-person[data-n="1"]{grid-template-columns:minmax(0,640px)}
+  .ck-grid.group-mode.many .ck-names{grid-template-columns:repeat(3,minmax(0,1fr));grid-auto-rows:minmax(34px, clamp(38px, 5vh, 50px));gap:7px 8px}
+  .ck-grid.group-mode.many .stu{font-size:clamp(14px, 1.85vh, 19px)}
+  .pk-gpick{padding:6px 10px 6px 13px;gap:6px}
+  .pk-gpick button{width:33px;height:33px;font-size:15px;border-radius:9px}
+  .pk-gpick.pk-wgpick{padding:5px 10px 5px 12px;gap:5px}
+  .pk-gpick.pk-wgpick button{width:30px;height:30px;font-size:14px}
+}
+@media (max-width:700px){
+  .dc-date{font-size:clamp(19px, min(4.4vh, 6.9vw), 34px);padding:4px 16px 5px}
+  .dc-time{font-size:min(28vh, 18.5vw)}
+  .dc-time .ampm{font-size:.28em}
+  .dc-toggle{font-size:13.5px;padding:8px 18px}
+
+  .ck-grid,.ck-grid.mode-person[data-n],.ck-grid.group-mode[data-n]{
+    grid-template-columns:1fr;grid-template-rows:none;grid-auto-rows:max-content;max-width:none;width:100%;
+    align-content:start;align-items:stretch;justify-content:stretch;gap:8px;overflow-y:auto;margin:0;
+  }
+  .ck-grid.mode-person[data-n] .ck-col,.ck-grid.group-mode[data-n] .ck-col{align-self:stretch;height:auto;max-height:none}
+  .ck-grid.mode-person[data-n] .ck-names{grid-template-columns:repeat(3,minmax(0,1fr));grid-auto-rows:32px}
+  .ck-grid.group-mode[data-n] .ck-names{grid-template-columns:repeat(2,minmax(0,1fr));grid-auto-rows:auto;gap:6px;align-content:start;overflow:visible;padding:1px}
+  .ck-grid.group-mode.many[data-n] .ck-names{grid-template-columns:repeat(3,minmax(0,1fr))}
+  .ck-grid.group-mode[data-n] .stu{min-height:44px;height:44px;font-size:15px;border-radius:12px;border-width:1.5px;padding:0 4px}
+  .ck-grid.low,.ck-grid.mode-person.low,.ck-grid.group-mode.low{grid-template-columns:1fr;align-content:start;align-items:stretch}
+  .ck-grid.low .ck-col,.ck-grid.mode-person.low .ck-col,.ck-grid.group-mode.low .ck-col{align-self:stretch;height:auto}
+
+  .pk-bar .seg.pk-games{height:36px;padding:2px}
+  .pk-bar .seg.pk-games>button{padding:0 7px;font-size:10.8px}
+  .pk-bar .pk-sound{height:36px;padding:0 11px;font-size:11.5px}
+  .pk-sound{margin-left:0}
+  .pk-gpick{padding:5px 8px 5px 10px;gap:5px}
+  .pk-gpick button{width:29px;height:29px;font-size:13.5px;border-radius:8px}
+  .pk-gpick.pk-wgpick{padding:4px 8px 4px 9px;gap:4px}
+  .pk-gpick.pk-wgpick button{width:27px;height:27px;font-size:13px}
+
+  .cd-top{padding:7px 8px 0;gap:5px}
+  .cd-stage{padding:6px 8px 2px}
+  .cd-say{font-size:12.5px;white-space:normal;line-height:1.3;padding:2px 10px 0}
+  .cd-ctrl{padding:6px 8px 9px;gap:6px}
+  .cd-ctrl .dr-c-btn{padding:8px 16px;font-size:13.5px}
+  .cd-front .cd-name{font-size:1.02em}
 }

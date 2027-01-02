@@ -3,7 +3,15 @@
   const CT = window.CT;
   const $ = CT.$;
   const CHECK_DEF = ['의자 올리기', '작품 가져가기', '창문 열기', '사물함 정리'];
-  const TITLE_DEF = { clean: '오늘의 청소 시간', duty: '1인1역 시간', both: '청소 · 1인1역 시간' };
+  const TITLE_DEF = { clean: '청소 시간', duty: '1인1역 활동하기', both: '청소 · 1인1역' };
+  /* v1.4.0: 제목을 심플하게 — 예전 기본 제목이 저장돼 있으면 새 기본 제목으로 보여 준다 */
+  const OLD_TITLE_DEF = { clean: ['오늘의 청소 시간', '청소 시간'], duty: ['1인1역 시간', '1인1역 활동하기'], both: ['청소 · 1인1역 시간', '청소 · 1인1역'] };
+  function keepTitle(m, v) {
+    const s = (typeof v === 'string') ? v.trim().slice(0, 24) : '';
+    if (!s) return '';
+    if ((OLD_TITLE_DEF[m] || []).includes(s) || s === TITLE_DEF[m]) return '';
+    return s;
+  }
   const S = {
     mode: 'clean', min: 7, sec: 0, dutyMin: 3, dutySec: 0,
     titles: { clean: '', duty: '', both: '' },
@@ -42,13 +50,13 @@
       else if (Array.isArray(v.notes)) S.note = v.notes.map((n) => (n && n.text) || '').filter(Boolean).join('\n');
       S.noteDate = v.noteDate;
     } else { S.note = ''; S.noteDate = CT.todayKey(); }
-    /* 활동 제목 — 모드별 기본 제목(오늘의 청소 시간 / 1인1역 시간 / 청소 · 1인1역 시간)을 따르고, 직접 고친 모드만 그 제목을 기억한다 */
+    /* 활동 제목 — 모드별 기본 제목(청소 시간 / 1인1역 활동하기 / 청소 · 1인1역)을 따르고, 직접 고친 모드만 그 제목을 기억한다 */
     const ts = CT.store.get('ct_clean_titles_v1', null);
     if (ts && typeof ts === 'object') {
-      ['clean', 'duty', 'both'].forEach((k) => { if (typeof ts[k] === 'string') S.titles[k] = ts[k].slice(0, 24); });
+      ['clean', 'duty', 'both'].forEach((k) => { S.titles[k] = keepTitle(k, ts[k]); });
     } else {
       const old = CT.store.get('ct_clean_title_v1', '');
-      if (typeof old === 'string' && old.trim()) S.titles[S.mode] = old.trim().slice(0, 24);
+      if (typeof old === 'string' && old.trim()) S.titles[S.mode] = keepTitle(S.mode, old.trim());
     }
   }
   function titleOf(m) { const v = S.titles[m]; return (v && v.trim()) ? v : TITLE_DEF[m]; }
