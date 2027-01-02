@@ -279,7 +279,6 @@
         S.digital.running = false; S.digital.remaining = 0;
         dWatch.reset();
         CT.audio.timerDone();
-        CT.toast('⏰ 시간이 끝났어요!');
         if (CT.doneAlert) CT.doneAlert.show({ sub: '활동 시간이 끝났어요!' });
         flashDone();
       } else {
@@ -296,14 +295,12 @@
           p.remaining = pomoTotal('break');
           p.endAt = Date.now() + p.remaining;
           CT.audio.pomoBreak();
-          CT.toast('🥧 파이 타이머 집중 끝! ☕ 휴식 시간이에요');
           if (CT.doneAlert) CT.doneAlert.show({ sub: '집중 시간이 끝났어요! ☕ 쉬는 시간이에요' });
         } else {
           p.phase = 'focus';
           p.remaining = pomoTotal('focus');
           p.endAt = Date.now() + p.remaining;
           CT.audio.timerDone();
-          CT.toast('☕ 휴식 끝! 🥧 다시 시작해요');
           if (CT.doneAlert) CT.doneAlert.show({ sub: '☕ 휴식 끝! 다시 집중해요' });
         }
       } else {

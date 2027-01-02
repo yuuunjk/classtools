@@ -3,7 +3,7 @@
   const CT = window.CT;
   const $ = CT.$;
   const $$ = CT.$$;
-  const TABS = ['timer', 'clock', 'check', 'board', 'notice', 'pick', 'clean', 'screen'];
+  const TABS = ['timer', 'clock', 'check', 'memo', 'notice', 'pick', 'clean', 'screen'];
   const app = { tab: 'timer' };
   let lastTab = null;
 
@@ -19,7 +19,7 @@
     if (tab === 'clock' && CT.timer) CT.timer.onShowClock();
     if (tab !== 'clock' && CT.timer) CT.timer.onHideClock();
     if (tab === 'check' && CT.checklist) CT.checklist.onShow();
-    if (tab === 'board' && CT.board) CT.board.onShow();
+    if (tab === 'memo' && CT.memo) CT.memo.onShow();
     if (tab === 'notice' && CT.notice) CT.notice.onShow();
     if (tab === 'pick' && CT.picker) CT.picker.onShow();
     if (tab === 'clean' && CT.clean) CT.clean.onShow();
@@ -30,7 +30,7 @@
   app.show = show;
   app.relayout = function () {
     if (app.tab === 'pick' && CT.picker) CT.picker.onShow();
-    if (app.tab === 'board' && CT.board) CT.board.onShow();
+    if (app.tab === 'memo' && CT.memo) CT.memo.onShow();
     if (app.tab === 'screen' && CT.screen) CT.screen.onShow();
   };
   app.setClass = function () { /* 앱 안에는 학급 이름·제목을 보여 주지 않는다 */ };
@@ -42,7 +42,7 @@
   function init() {
     CT.timer.init();
     CT.checklist.init();
-    CT.board.init();
+    if (CT.memo) CT.memo.init();
     CT.notice.init();
     CT.picker.init();
     CT.clean.init();

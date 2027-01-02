@@ -135,16 +135,14 @@
       if (S.mode === 'both' && S.stage === 0) {
         S.stage = 1; S.remaining = unitTotal(1); S.endAt = now + S.remaining;
         CT.audio.cleanStage();
-        CT.toast('🧹 청소 끝! 이어서 🙋 1인1역 시작!');
-        if (CT.doneAlert) CT.doneAlert.show({ sub: '🧹 청소 끝! 이어서 🙋 1인1역 시작!' });
+        if (CT.doneAlert) CT.doneAlert.show({ sub: '청소 끝! 이어서 1인1역 시작!' });
         render();
         return;
       }
       S.running = false; S.done = true; S.remaining = 0;
       cWatch.reset();
       CT.audio.cleanCalm();
-      CT.toast('✨ 정리 시간 끝! 수고했어요');
-      if (CT.doneAlert) CT.doneAlert.show({ sub: '✨ 정리 시간 끝! 수고했어요' });
+      if (CT.doneAlert) CT.doneAlert.show({ sub: '정리 끝! 수고했어요!' });
       render();
       return;
     }

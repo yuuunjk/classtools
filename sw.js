@@ -1,7 +1,7 @@
 /* 교실 도구 · classtools v1.5.0 (https://yuuunjk.github.io/classtools/)
-   새 세로 메뉴 `화면`(타임별 교실 TV 화면·문구 바로 수정·화면 끄기) · 모든 타이머 종료 알림 강화(학교 종소리 3연속 + 큰 시각 오버레이) ·
+   새 세로 메뉴 `화면`(타임별 교실 TV 화면·문구 바로 수정·화면 끄기) · `칠판`→`안내`(메모꾹꾹 메모장·부분 글자색) · 모든 타이머 종료 알림 강화(학교 종소리 3연속 + 큰 시각 오버레이) ·
    정글 드롭(귀여운 원숭이 범퍼·진짜 공룡 뼈 화석·물에 빠진 뒤 후루룩 속도·긴박한 정글 타악 BGM) ·
-   이름 카드 맨 아래 줄 확대 잘림 수정 · 청소·1인1역 남은 시간/추가 안내/안내 메모 문구 제거.
+   이름 카드 맨 아래 줄 확대 잘림 수정 · 청소·1인1역 남은 시간/추가 안내/안내 메모 문구 제거·종료 문구 통일 · 알림장 번호↔내용 글자 크기 통일.
    앱 껍데기(HTML·CSS·JS·폰트·캐릭터 스프라이트·아이콘)는 캐시하고, 화면(navigation)은 네트워크를 먼저 본다.
 
    버전 안전장치 (v1.4.0-r1 부터 유지):
@@ -22,7 +22,7 @@ const ASSETS = [
   './js/v150/sprites.js?v=1.5.0',
   './js/v150/timer.js?v=1.5.0',
   './js/v150/checklist.js?v=1.5.0',
-  './js/v150/board.js?v=1.5.0',
+  './js/v150/memo.js?v=1.5.0',
   './js/v150/notice.js?v=1.5.0',
   './js/v150/drop-engine.js?v=1.5.0',
   './js/v150/drop-game.js?v=1.5.0',
@@ -32,6 +32,7 @@ const ASSETS = [
   './js/v150/screen.js?v=1.5.0',
   './js/v150/app.js?v=1.5.0',
   './fonts/MapoHanareum.woff2',
+  './fonts/MemomentKkukKkuk.woff2',
   './assets/drop/monkey.png',
   './assets/drop/raccoon.png',
   './assets/drop/monkey_cute.png',

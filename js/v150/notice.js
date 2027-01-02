@@ -89,7 +89,7 @@
       const t = ln.querySelector('.nt-text');
       if (t) { t.style.setProperty('font-size', px + 'px', 'important'); t.style.setProperty('line-height', '1.32', 'important'); }
       const num = ln.querySelector('.nt-line-num');
-      if (num) num.style.setProperty('font-size', (px * 0.8).toFixed(1) + 'px', 'important');
+      if (num) { num.style.setProperty('font-size', px + 'px', 'important'); num.style.setProperty('line-height', '1.32', 'important'); }   /* v1.5.0: 번호도 내용과 똑같은 크기(px)로 함께 확대·축소 */
       const st = ln.querySelector('.nt-line-star');
       if (st) {
         st.style.setProperty('font-size', (px * 0.58).toFixed(1) + 'px', 'important');

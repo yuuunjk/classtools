@@ -38,7 +38,7 @@
       <button class="rail-item" data-tab="timer"><span class="ri-ico">⏱️</span><span class="ri-lbl">타이머</span></button>
       <button class="rail-item" data-tab="clock"><span class="ri-ico">🕐</span><span class="ri-lbl">시계</span></button>
       <button class="rail-item" data-tab="check"><span class="ri-ico">✅</span><span class="ri-lbl">체크리스트</span></button>
-      <button class="rail-item" data-tab="board"><span class="ri-ico">🖍️</span><span class="ri-lbl">칠판</span></button>
+      <button class="rail-item" data-tab="memo"><span class="ri-ico">📝</span><span class="ri-lbl">안내</span></button>
       <button class="rail-item" data-tab="notice"><span class="ri-ico">📋</span><span class="ri-lbl">알림장</span></button>
       <button class="rail-item" data-tab="pick"><span class="ri-ico">🎲</span><span class="ri-lbl">발표 뽑기</span></button>
       <button class="rail-item" data-tab="clean"><span class="ri-ico">🧹</span><span class="ri-lbl">청소·역할</span></button>
@@ -194,48 +194,39 @@
         </div>
       </section>
 
-      <!-- ③ 칠판 -->
-      <section class="tab-panel" id="tab-board" data-panel="board">
-        <div class="bd-wrap">
-          <div class="bd-bar bar-card">
-            <div class="bd-title">
-              <span class="t-ico">🖍️</span>
-              <h2>칠판</h2>
-              <span class="pill">손글씨도, 타이핑도</span>
+      <!-- ③ 안내 — 메모꾹꾹 메모장 (리치 텍스트: 글자 크기·부분 글자색) -->
+      <section class="tab-panel" id="tab-memo" data-panel="memo">
+        <div class="mm-wrap">
+          <div class="mm-bar bar-card">
+            <div class="mm-head">
+              <span class="t-ico">📝</span>
+              <h2>안내</h2>
+              <span class="pill mm-font-pill">메모꾹꾹</span>
             </div>
-            <div class="seg bd-themes" id="bdThemes">
-              <button data-btheme="green" class="on">🟩 초록 칠판</button>
-              <button data-btheme="white">⬜ 화이트 보드</button>
-              <button data-btheme="cream">🧈 크림 보드</button>
+            <div class="mm-size" role="group" aria-label="글자 크기">
+              <button class="mini-btn" id="mmFontDown" type="button" title="글자 작게">A−</button>
+              <span class="mm-size-val" id="mmFontVal">36px</span>
+              <button class="mini-btn" id="mmFontUp" type="button" title="글자 크게">A+</button>
             </div>
-            <button class="btn ghost danger" id="bdClear">🧹 전체 비우기</button>
+            <div class="mm-colors" id="mmColors" role="group" aria-label="글자색 (선택한 부분만 바뀌어요)">
+              <button type="button" data-mcolor="#3B2A1A" class="on" title="검정" aria-label="검정"><i style="background:#3B2A1A"></i></button>
+              <button type="button" data-mcolor="#D9412E" title="빨강" aria-label="빨강"><i style="background:#D9412E"></i></button>
+              <button type="button" data-mcolor="#2B6FD4" title="파랑" aria-label="파랑"><i style="background:#2B6FD4"></i></button>
+              <button type="button" data-mcolor="#2E9B56" title="초록" aria-label="초록"><i style="background:#2E9B56"></i></button>
+              <button type="button" data-mcolor="#E8890C" title="주황" aria-label="주황"><i style="background:#E8890C"></i></button>
+              <button type="button" data-mcolor="#8B4FD6" title="보라" aria-label="보라"><i style="background:#8B4FD6"></i></button>
+            </div>
+            <div class="mm-tools">
+              <button class="pill-btn" id="mmResetColor" type="button" title="글자색만 모두 기본(검정)으로 되돌리기">🎨 색 초기화</button>
+              <button class="pill-btn" id="mmClear" type="button" title="안내 내용 전체 지우기">🧹 지우기</button>
+              <button class="pill-btn" id="mmFull" type="button">⛶ 전체 화면</button>
+            </div>
           </div>
-          <div class="bd-tools bar-card">
-            <div class="seg tool-seg" id="bdTools">
-              <button data-tool="pen" class="on">🖊️ 펜</button>
-              <button data-tool="hl">🖍️ 형광펜</button>
-              <button data-tool="eraser">🧽 지우개</button>
-            </div>
-            <div class="bd-group">
-              <button class="ic-btn" id="bdUndo" title="실행취소" aria-label="실행취소">↶</button>
-              <button class="ic-btn" id="bdRedo" title="다시실행" aria-label="다시실행">↷</button>
-            </div>
-            <div class="bd-colors" id="bdColors"></div>
-            <div class="bd-sizes" id="bdSizes">
-              <button class="sz-btn" data-size="0" title="가늘게"><i style="width:5px;height:5px"></i></button>
-              <button class="sz-btn on" data-size="1" title="보통"><i style="width:9px;height:9px"></i></button>
-              <button class="sz-btn" data-size="2" title="굵게"><i style="width:14px;height:14px"></i></button>
-            </div>
-            <div class="bd-group">
-              <button class="pill-btn" id="bdText">T 타이핑</button>
-            </div>
-            <span class="bd-hint">💡 손가락으로 바로 쓰고, T로 타이핑해요</span>
+          <div class="mm-paper">
+            <div class="mm-sheet" id="mmSheet" contenteditable="true" spellcheck="false" role="textbox" aria-multiline="true" aria-label="안내 메모 — 글자를 드래그해 선택한 뒤 색을 누르면 그 부분만 바뀌어요" data-ph="여기에 안내를 자유롭게 쓰세요…"></div>
+            <div class="mm-hint">💡 글자를 드래그해 선택한 뒤 색을 누르면 <b>그 부분만</b> 색이 바뀌어요 · 내용은 이 기기에 저절로 저장돼요</div>
           </div>
-          <div class="bd-stage theme-green" id="bdStage">
-            <canvas id="bdCanvas"></canvas>
-            <div class="bd-texts" id="bdTexts"></div>
-            <div class="bd-erase-ring" id="bdEraseRing" hidden></div>
-          </div>
+          <button class="mm-exit" id="mmExit" hidden>⛶ 전체 화면 나가기</button>
         </div>
       </section>
 
@@ -469,7 +460,7 @@
               <span class="cln-step" data-step="1">② 1인1역</span>
             </div>
             <div class="cln-banners">
-              <div class="cln-done" id="clnDone" hidden>✨ 정리 시간 끝! 수고했어요</div>
+              <div class="cln-done" id="clnDone" hidden>정리 끝! 수고했어요!</div>
             </div>
             <div class="cln-ringwrap">
               <div class="cln-center">
@@ -574,7 +565,7 @@
     <button class="bn-item" data-tab="timer"><span class="bn-ico">⏱️</span><span class="bn-lbl">타이머</span></button>
     <button class="bn-item" data-tab="clock"><span class="bn-ico">🕐</span><span class="bn-lbl">시계</span></button>
     <button class="bn-item" data-tab="check"><span class="bn-ico">✅</span><span class="bn-lbl">체크리스트</span></button>
-    <button class="bn-item" data-tab="board"><span class="bn-ico">🖍️</span><span class="bn-lbl">칠판</span></button>
+    <button class="bn-item" data-tab="memo"><span class="bn-ico">📝</span><span class="bn-lbl">안내</span></button>
     <button class="bn-item" data-tab="notice"><span class="bn-ico">📋</span><span class="bn-lbl">알림장</span></button>
     <button class="bn-item" data-tab="pick"><span class="bn-ico">🎲</span><span class="bn-lbl">발표 뽑기</span></button>
     <button class="bn-item" data-tab="clean"><span class="bn-ico">🧹</span><span class="bn-lbl">청소·역할</span></button>
@@ -609,7 +600,7 @@
 <script src="js/v150/sprites.js?v=1.5.0"></script>
 <script src="js/v150/timer.js?v=1.5.0"></script>
 <script src="js/v150/checklist.js?v=1.5.0"></script>
-<script src="js/v150/board.js?v=1.5.0"></script>
+<script src="js/v150/memo.js?v=1.5.0"></script>
 <script src="js/v150/notice.js?v=1.5.0"></script>
 <script src="js/v150/drop-engine.js?v=1.5.0"></script>
 <script src="js/v150/drop-game.js?v=1.5.0"></script>
