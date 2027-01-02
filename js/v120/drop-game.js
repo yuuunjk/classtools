@@ -1161,6 +1161,7 @@
     D.fx = []; D.confetti = []; D.winner = null; D.finalHold = 0; D.status = 'idle'; D.lastRankKey = ''; D.lastLiveKey = '';
     D.engine = D.pool.length ? DE.createEngine(D.pool) : null;
     if (els.badge) els.badge.textContent = D.badge;
+    if (els.rankCnt) els.rankCnt.textContent = D.pool.length + '명';
     D.cam.init = false; snapCamera();
     els.liveTxt.textContent = D.pool.length ? '출발을 기다리는 중!' : '이 조건에 맞는 학생이 없어요';
     updateRanks(true);
@@ -1179,6 +1180,7 @@
     D.engine = D.pool.length ? DE.createEngine(D.pool) : null;
     D.fx = []; D.confetti = []; D.winner = null; D.finalHold = 0; D.lastRankKey = ''; D.lastLiveKey = '';
     D.cam.init = false; snapCamera();
+    if (els.rankCnt) els.rankCnt.textContent = D.pool.length + '명';
     els.liveTxt.textContent = D.pool.length ? '출발을 기다리는 중!' : '이 조건에 맞는 학생이 없어요';
     updateRanks(true); syncControls();
     if (D.cb && D.cb.onStatus) D.cb.onStatus('idle');

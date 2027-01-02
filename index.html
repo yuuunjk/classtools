@@ -448,10 +448,11 @@
           <div class="cln-left card">
             <div class="cln-left-head">
               <span class="cln-ico">🧹</span>
-              <input class="cln-title-input" id="clnTitle" type="text" maxlength="24" placeholder="오늘의 정리 시간" autocomplete="off" aria-label="활동 제목">
-              <span class="pill" id="clnModeBadge">🧹 청소 모드</span>
               <span class="pw-slot cln-prewarn" id="clnPrewarn"></span>
               <button class="pill-btn cln-full-btn" id="clnFull">⛶ 전체 화면</button>
+            </div>
+            <div class="cln-title-row">
+              <input class="cln-title-input" id="clnTitle" type="text" maxlength="24" placeholder="오늘의 청소 시간" autocomplete="off" aria-label="활동 제목" title="눌러서 제목 고치기">
             </div>
             <div class="cln-steps" id="clnSteps" hidden>
               <span class="cln-step" data-step="0">① 청소</span>
@@ -479,7 +480,7 @@
               <label class="cln-note-lbl" for="clnNoteArea">📝 추가 안내</label>
               <div class="cln-note-wrap" id="clnNoteWrap">
                 <div class="cln-note-mirror" id="clnNoteMirror" aria-hidden="true"></div>
-                <textarea class="cln-note-area" id="clnNoteArea" placeholder="추가 안내를 적어 보세요" spellcheck="false"></textarea>
+                <textarea class="cln-note-area" id="clnNoteArea" placeholder="+ 안내 메모" spellcheck="false"></textarea>
               </div>
             </div>
           </div>

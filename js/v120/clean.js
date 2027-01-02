@@ -3,9 +3,10 @@
   const CT = window.CT;
   const $ = CT.$;
   const CHECK_DEF = ['의자 올리기', '작품 가져가기', '창문 열기', '사물함 정리'];
+  const TITLE_DEF = { clean: '오늘의 청소 시간', duty: '1인1역 시간', both: '청소 · 1인1역 시간' };
   const S = {
     mode: 'clean', min: 7, sec: 0, dutyMin: 3, dutySec: 0,
-    title: CT.store.get('ct_clean_title_v1', '') || '',
+    titles: { clean: '', duty: '', both: '' },
     note: '', noteDate: CT.todayKey(),
     checks: [], checkSeq: 1,
     stage: 0, running: false, started: false, done: false,
@@ -41,7 +42,17 @@
       else if (Array.isArray(v.notes)) S.note = v.notes.map((n) => (n && n.text) || '').filter(Boolean).join('\n');
       S.noteDate = v.noteDate;
     } else { S.note = ''; S.noteDate = CT.todayKey(); }
+    /* 활동 제목 — 모드별 기본 제목(오늘의 청소 시간 / 1인1역 시간 / 청소 · 1인1역 시간)을 따르고, 직접 고친 모드만 그 제목을 기억한다 */
+    const ts = CT.store.get('ct_clean_titles_v1', null);
+    if (ts && typeof ts === 'object') {
+      ['clean', 'duty', 'both'].forEach((k) => { if (typeof ts[k] === 'string') S.titles[k] = ts[k].slice(0, 24); });
+    } else {
+      const old = CT.store.get('ct_clean_title_v1', '');
+      if (typeof old === 'string' && old.trim()) S.titles[S.mode] = old.trim().slice(0, 24);
+    }
   }
+  function titleOf(m) { const v = S.titles[m]; return (v && v.trim()) ? v : TITLE_DEF[m]; }
+  function saveTitles() { CT.store.set('ct_clean_titles_v1', S.titles); }
   function save() {
     CT.store.set('ct_clean_v1', { mode: S.mode, min: S.min, sec: S.sec, dutyMin: S.dutyMin, dutySec: S.dutySec, noteDate: S.noteDate, note: S.note });
   }
@@ -79,9 +90,11 @@
     const total = unitTotal();
     const rem = currentRemaining();
     els.modes.querySelectorAll('button').forEach((b) => b.classList.toggle('on', b.dataset.cmode === S.mode));
-    // 모드 배지
-    els.badge.textContent = S.mode === 'clean' ? '🧹 청소 모드' : S.mode === 'duty' ? '🙋 1인1역 모드' : '✨ 청소 → 1인1역';
-    els.badge.classList.toggle('both', S.mode === 'both');
+    // 상단 활동 제목 — 모드에 맞는 제목을 보여 주고, 입력 중이면 건드리지 않는다
+    if (els.title && document.activeElement !== els.title) {
+      const tv = titleOf(S.mode);
+      if (els.title.value !== tv) els.title.value = tv;
+    }
     // 단계 표시
     els.steps.hidden = S.mode !== 'both';
     els.steps.querySelectorAll('.cln-step').forEach((el) => {
@@ -184,8 +197,13 @@
   function syncNote() {
     if (!els.noteMirror || !els.noteArea) return;
     const txt = els.noteArea.value || '';
+    /* 빈 상태에서는 음영(형광펜)을 그리지 않는다 — 글자가 있는 줄만 버터빛 음영 */
+    if (!txt.trim()) { els.noteMirror.innerHTML = ''; return; }
     const lines = txt.split('\n');
-    els.noteMirror.innerHTML = lines.map((ln) => `<span class="hl">${ln ? CT.esc(ln) : '\u200b'}</span>`).join('\n');
+    els.noteMirror.innerHTML = lines.map((ln) => {
+      const body = ln ? CT.esc(ln) : '\u200b';
+      return ln.trim() ? `<span class="hl">${body}</span>` : body;
+    }).join('\n');
   }
   let noteFitRaf = 0;
   function fitNote() {
@@ -265,7 +283,7 @@
 
   function init() {
     els = {
-      modes: $('#clnModes'), badge: $('#clnModeBadge'), steps: $('#clnSteps'), title: $('#clnTitle'),
+      modes: $('#clnModes'), steps: $('#clnSteps'), title: $('#clnTitle'),
       done0: $('#clnDone'),
       label: $('#clnLabel'), time: $('#clnTime'), chip: $('#clnChip'),
       start: $('#clnStart'), pause: $('#clnPause'), reset: $('#clnReset'),
@@ -278,8 +296,16 @@
     loadChecks();
     if (CT.prewarn) CT.prewarn.mount(els.prewarnWrap);
     if (els.title) {
-      els.title.value = S.title;
-      els.title.addEventListener('input', CT.debounce(() => { S.title = els.title.value; CT.store.set('ct_clean_title_v1', S.title); }, 200));
+      els.title.value = titleOf(S.mode);
+      els.title.addEventListener('input', () => {
+        S.titles[S.mode] = els.title.value.slice(0, 24);
+        saveTitles();
+      });
+      els.title.addEventListener('blur', () => {
+        if (!els.title.value.trim()) { S.titles[S.mode] = ''; els.title.value = TITLE_DEF[S.mode]; }
+        else S.titles[S.mode] = els.title.value.trim().slice(0, 24);
+        saveTitles();
+      });
       els.title.addEventListener('keydown', (e) => { if (e.key === 'Enter' && !e.isComposing) { e.preventDefault(); els.title.blur(); } });
     }
     resetIdle();

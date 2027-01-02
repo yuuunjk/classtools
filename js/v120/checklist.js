@@ -95,6 +95,8 @@
     const rows = roster();
     const done = doneOf(mode);
     els.grid.classList.toggle('group-mode', mode === 'group');
+    els.grid.classList.toggle('many', mode === 'group' && gcount > 4);
+    els.grid.dataset.n = String(DEF.length);
     els.grid.innerHTML = DEF.map((d, ci) => {
       const col = COLORS[d.color];
       const title = st.titles[ci] || d.title;

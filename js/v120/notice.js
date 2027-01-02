@@ -59,9 +59,9 @@
   function renderLines(focusIdx, caret) {
     els.lines.innerHTML = S.lines.map((l, i) => `
       <div class="nt-line ${S.numbering ? '' : 'no-num'}${l.star ? ' star' : ''}" data-i="${i}" data-color="${l.color}">
+        <button class="nt-line-star" type="button" aria-pressed="${l.star ? 'true' : 'false'}" title="중요 항목 별표" aria-label="중요 항목 별표">${l.star ? '⭐' : ''}</button>
         <span class="nt-line-num">${i + 1}.</span>
         <div class="nt-text" contenteditable="plaintext-only" spellcheck="false" style="font-size:${S.fontPx}px">${CT.esc(l.text)}</div>
-        <button class="nt-line-star" type="button" aria-pressed="${l.star ? 'true' : 'false'}" title="중요 항목 별표" aria-label="중요 항목 별표">${l.star ? '⭐' : '☆'}</button>
         <button class="nt-line-del" type="button" title="이 줄 지우기" aria-label="이 줄 지우기">✕</button>
       </div>`).join('');
     els.lines.classList.toggle('has-star', S.lines.some((l) => l.star));
@@ -180,7 +180,7 @@
         if (!S.lines[i]) return;
         S.lines[i].star = !S.lines[i].star;
         lineEl.classList.toggle('star', S.lines[i].star);
-        star.textContent = S.lines[i].star ? '⭐' : '☆';
+        star.textContent = S.lines[i].star ? '⭐' : '';
         star.setAttribute('aria-pressed', S.lines[i].star ? 'true' : 'false');
         els.lines.classList.toggle('has-star', S.lines.some((l) => l.star));
         saveData();
