@@ -1,36 +1,44 @@
-/* 교실 도구 · classtools v1.5.0 (https://yuuunjk.github.io/classtools/)
-   새 세로 메뉴 `화면`(타임별 교실 TV 화면·문구 바로 수정·화면 끄기) · `칠판`→`안내`(메모꾹꾹 메모장·부분 글자색) · 모든 타이머 종료 알림 강화(학교 종소리 3연속 + 큰 시각 오버레이) ·
-   정글 드롭(귀여운 원숭이 범퍼·진짜 공룡 뼈 화석·물에 빠진 뒤 후루룩 속도·긴박한 정글 타악 BGM) ·
-   이름 카드 맨 아래 줄 확대 잘림 수정 · 청소·1인1역 남은 시간/추가 안내/안내 메모 문구 제거·종료 문구 통일 · 알림장 번호↔내용 글자 크기 통일.
-   앱 껍데기(HTML·CSS·JS·폰트·캐릭터 스프라이트·아이콘)는 캐시하고, 화면(navigation)은 네트워크를 먼저 본다.
+/* 교실 도구 · classtools v1.6.0 (https://yuuunjk.github.io/classtools/)
+   · 화면: 안내 문구 삭제 · ⏻ 화면 끄기 → 왼쪽 독 맨 아래(폰은 하단 탭바 맨 오른쪽)
+   · 하교 화면 개편(인사 문구·하교 방법별 카드·준비물 체크) + 설정 → 🎒 하교 (요일별 하교 방법·학생 명단·태그)
+   · 점심 화면 개편(시계 + 제목 표시 타이머 · NEIS 급식 메뉴 · 공지사항) + 설정 → 🍱 급식 (NEIS 학교 검색·키)
+   · 🏃 우당탕탕 달리기 — 사용자가 새로 짠 게임(race/index.html + art/)을 앱 안에 내장, 현재 필터 명단 자동 주입
+   · ↻ 끌어내려 새로고침 (모바일·태블릿 PWA)
+   앱 껍데기(HTML·CSS·JS·폰트·캐릭터 스프라이트·아이콘·race/index.html)는 캐시하고, 화면(navigation)은 네트워크를 먼저 본다.
+   race/art/* (PNG 7장 + mp3, 약 16MB)는 install 때 미리 받지 않고 — 처음 열 때 받아 런타임 캐시(cache-first)에 둔다.
 
    버전 안전장치 (v1.4.0-r1 부터 유지):
-   - JS·CSS 경로를 js/v150/ · css/style-v150.css 로 옮겼다. 예전 서비스워커는 ignoreSearch 캐시 매칭을 써서
+   - JS·CSS 경로를 js/v160/ · css/style-v160.css 로 옮겼다. 예전 서비스워커는 ignoreSearch 캐시 매칭을 써서
      같은 경로의 옛 JS를 새 HTML에 물려줄 수 있으므로, 경로 자체를 바꿔 구 캐시 혼합을 원천 차단한다.
    - activate 때 새 버전을 모든 창에 알리고(ct-sw-activated), index.html 안전장치가 버전이 다르면 한 번 새로고침한다.
    - 같은 출처 정적 파일은 쿼리까지 정확히 맞는 캐시만 사용(오프라인일 때만 쿼리 무시 재조회). */
-const CACHE = 'classtools-v1.5.0';
+const CACHE = 'classtools-v1.6.0';
 const ASSETS = [
   './',
   './index.html',
   './manifest.json',
-  './css/style-v150.css?v=1.5.0',
-  './js/v150/util.js?v=1.5.0',
-  './js/v150/audio.js?v=1.5.0',
-  './js/v150/prewarn.js?v=1.5.0',
-  './js/v150/donealert.js?v=1.5.0',
-  './js/v150/sprites.js?v=1.5.0',
-  './js/v150/timer.js?v=1.5.0',
-  './js/v150/checklist.js?v=1.5.0',
-  './js/v150/memo.js?v=1.5.0',
-  './js/v150/notice.js?v=1.5.0',
-  './js/v150/drop-engine.js?v=1.5.0',
-  './js/v150/drop-game.js?v=1.5.0',
-  './js/v150/picker.js?v=1.5.0',
-  './js/v150/clean.js?v=1.5.0',
-  './js/v150/settings.js?v=1.5.0',
-  './js/v150/screen.js?v=1.5.0',
-  './js/v150/app.js?v=1.5.0',
+  './css/style-v160.css?v=1.6.0',
+  './js/v160/util.js?v=1.6.0',
+  './js/v160/audio.js?v=1.6.0',
+  './js/v160/prewarn.js?v=1.6.0',
+  './js/v160/donealert.js?v=1.6.0',
+  './js/v160/sprites.js?v=1.6.0',
+  './js/v160/timer.js?v=1.6.0',
+  './js/v160/checklist.js?v=1.6.0',
+  './js/v160/memo.js?v=1.6.0',
+  './js/v160/notice.js?v=1.6.0',
+  './js/v160/drop-engine.js?v=1.6.0',
+  './js/v160/drop-game.js?v=1.6.0',
+  './js/v160/picker.js?v=1.6.0',
+  './js/v160/clean.js?v=1.6.0',
+  './js/v160/meals.js?v=1.6.0',
+  './js/v160/dismiss.js?v=1.6.0',
+  './js/v160/lunch.js?v=1.6.0',
+  './js/v160/settings.js?v=1.6.0',
+  './js/v160/screen.js?v=1.6.0',
+  './js/v160/pullrefresh.js?v=1.6.0',
+  './js/v160/app.js?v=1.6.0',
+  './race/index.html',
   './fonts/MapoHanareum.woff2',
   './fonts/MemomentKkukKkuk.woff2',
   './assets/drop/monkey.png',
@@ -112,8 +120,9 @@ self.addEventListener('fetch', (e) => {
   }
 
   // 같은 출처 정적 파일: 쿼리까지 정확히 맞는 캐시 먼저, 없으면 네트워크 → 받으면 캐시에 저장
-  // v1.4.0-r1~r2: 새 버전 쿼리(?v=1.5.0)와 다른 옛 항목은 절대 쓰지 않는다.
+  // v1.4.0-r1~ 유지: 새 버전 쿼리(?v=1.6.0)와 다른 옛 항목은 절대 쓰지 않는다.
   //            네트워크도 실패한 오프라인일 때만 같은 캐시 안에서 쿼리를 무시하고 찾아 본다.
+  // race/art/* 처럼 무거운 자산도 이 경로로 처음 한 번만 받아 캐시에 남는다(그 뒤엔 cache-first).
   e.respondWith(
     caches.match(req).then((hit) => {
       if (hit) return hit;

@@ -13,13 +13,13 @@
 <link rel="manifest" href="manifest.json">
 <link rel="icon" href="icons/icon-192.png?v=120" sizes="192x192" type="image/png">
 <link rel="apple-touch-icon" href="icons/apple-touch-icon.png?v=120">
-<link rel="stylesheet" href="css/style-v150.css?v=1.5.0">
+<link rel="stylesheet" href="css/style-v160.css?v=1.6.0">
 <script>
 /* 버전 안전장치: 새 서비스워커가 활성화됐는데 이 페이지가 다른 버전이면 한 번 새로고침해
    HTML·CSS·JS가 항상 같은 버전으로 맞춰지게 한다. (구 캐시와 새 HTML이 섞여 빈 화면이 되는 것 방지) */
 (function () {
   if (!('serviceWorker' in navigator)) return;
-  var BUILD = 'classtools-v1.5.0', reloading = false;
+  var BUILD = 'classtools-v1.6.0', reloading = false;
   navigator.serviceWorker.addEventListener('message', function (e) {
     var d = e.data || {};
     if (d.type === 'ct-sw-activated' && d.cache && d.cache !== BUILD && !reloading) {
@@ -44,7 +44,9 @@
       <button class="rail-item" data-tab="clean"><span class="ri-ico">🧹</span><span class="ri-lbl">청소·역할</span></button>
       <button class="rail-item" data-tab="screen"><span class="ri-ico">🖥️</span><span class="ri-lbl">화면</span></button>
     </nav>
+    <span class="rail-sep" aria-hidden="true"></span>
     <button class="rail-set" id="btnSettings" title="설정" aria-label="설정">⚙️</button>
+    <button class="rail-off" id="railOff" type="button" title="화면 끄기 — 누르면 화면이 꺼지고, 아무 곳이나 누르면 다시 켜져요" aria-label="화면 끄기"><span class="ro-ico" aria-hidden="true">⏻</span><span class="ro-lbl">화면 끄기</span></button>
   </aside>
 
   <!-- ───── 오른쪽 메인 ───── -->
@@ -415,15 +417,16 @@
               <div class="pk-result" id="pkResultW" hidden></div>
             </div>
 
-            <!-- 🏃 우당탕탕 달리기 — 원본 게임(전국놀이자랑)을 우리 화면 영역에 꽉 차게 iframe 으로 -->
+            <!-- 🏃 우당탕탕 달리기 — 사용자가 새로 짠 게임을 앱 안에 그대로 내장(race/index.html) -->
             <div class="pk-arena pk-arena-udang" id="pkUdangArena" hidden>
               <div class="ud-wrap" id="udWrap">
-                <iframe class="ud-frame" id="udFrame" title="우당탕탕 달리기" allow="autoplay; fullscreen" allowfullscreen referrerpolicy="no-referrer" src="about:blank"></iframe>
-                <div class="ud-top">
+                <div class="ud-top" id="udTop">
                   <button class="ud-back" type="button" id="udBack">← 원래 화면으로</button>
+                  <span class="ud-info" id="udInfo">🏃 달리기 명단을 준비하는 중…</span>
+                  <span class="ud-sp"></span>
                   <button class="ud-copy" type="button" id="udCopy" title="지금 고른 필터의 학생 이름을 줄바꿈으로 복사해요">📋 전체 명단 복사 (0명)</button>
-                  <a class="ud-open" id="udOpen" href="https://nolijarang-race.wooki-ssam.chatgpt.site/Race42" target="_blank" rel="noopener noreferrer">새 탭으로 열기 ↗</a>
                 </div>
+                <iframe class="ud-frame" id="udFrame" title="우당탕탕 달리기" allow="autoplay; fullscreen" allowfullscreen referrerpolicy="no-referrer" src="about:blank"></iframe>
               </div>
             </div>
 
@@ -528,7 +531,7 @@
         </div>
       </section>
 
-      <!-- ⑦ 화면 — 타임별 교실 TV 화면 (문구 바로 수정 · 화면 끄기) -->
+      <!-- ⑦ 화면 — 타임별 교실 TV 화면 (아침·수업 중·쉬는시간·점심·청소·하교) -->
       <section class="tab-panel" id="tab-screen" data-panel="screen">
         <div class="scr-wrap">
           <div class="scr-bar bar-card">
@@ -537,22 +540,79 @@
               <h2>화면</h2>
             </div>
             <div class="seg scr-tabs" id="scrTabs" role="tablist" aria-label="타임별 화면"></div>
-            <button class="pill-btn scr-off-btn" id="scrOff" type="button" title="화면을 꺼요 — 아무 곳이나 누르면 다시 켜져요">🌙 화면 끄기</button>
           </div>
           <div class="scr-stage" id="scrStage">
             <div class="scr-screen" id="scrScreen">
-              <div class="scr-clockcol">
+              <div class="scr-clockcol" id="scrClockCol">
                 <div class="scr-date" id="scrDate">1월 2일 토요일</div>
                 <div class="scr-clock" id="scrClock"><span class="scr-ampm" id="scrAmpm">오전</span><span class="scr-hm" id="scrHm">08:42</span></div>
                 <div class="scr-chip" id="scrChip">아침</div>
               </div>
-              <div class="scr-msgcol">
+              <div class="scr-msgcol" id="scrMsgCol">
                 <div class="scr-title" id="scrTitle" contenteditable="true" spellcheck="false" role="textbox" aria-label="화면 제목 (눌러서 고치기)" data-ph="제목을 써 넣으세요"></div>
                 <div class="scr-items" id="scrItems"></div>
                 <button class="scr-add" id="scrAdd" type="button">＋ 안내 줄 추가</button>
               </div>
+
+              <!-- 🍱 점심 화면 — 왼쪽: 시계 + 제목 표시 타이머 / 오른쪽: 위 급식 메뉴 · 아래 공지사항 -->
+              <div class="scr-lunch" id="scrLunch" hidden>
+                <div class="lu-left">
+                  <div class="lu-now">
+                    <div class="lu-date" id="luDate">1월 2일 토요일</div>
+                    <div class="lu-clock" id="luClock"><span class="lu-ampm" id="luAmpm">오전</span><span class="lu-hm" id="luHm">08:42</span></div>
+                  </div>
+                  <div class="lu-timer" id="luTimer">
+                    <div class="lu-t-title" id="luTitle" contenteditable="true" spellcheck="false" role="textbox" aria-label="점심시간 타이머 제목 (눌러서 고치기)" data-ph="타이머 제목을 써 넣으세요"></div>
+                    <div class="lu-t-chips" id="luChips" role="group" aria-label="타이머 제목 빠른 선택">
+                      <button type="button" data-lpreset="meal">🍽️ 밥 먹는 시간</button>
+                      <button type="button" data-lpreset="clean">🧹 정리 시간</button>
+                    </div>
+                    <div class="lu-t-clock">
+                      <div class="lu-t-digits" id="luDigits" hidden><span id="luMinTxt">15</span><span class="lu-colon">:</span><span id="luSecTxt">00</span></div>
+                      <div class="lu-t-inputs" id="luInputs">
+                        <input class="lu-num" id="luMin" type="text" inputmode="numeric" pattern="[0-9]*" maxlength="2" aria-label="분" autocomplete="off" placeholder="00" value="15">
+                        <span class="lu-colon">:</span>
+                        <input class="lu-num" id="luSec" type="text" inputmode="numeric" pattern="[0-9]*" maxlength="2" aria-label="초" autocomplete="off" placeholder="00" value="00">
+                        <span class="lu-unit">분 : 초</span>
+                      </div>
+                    </div>
+                    <div class="lu-t-btns">
+                      <button class="btn primary big" id="luStart" type="button">▶ 시작</button>
+                      <button class="btn ghost big" id="luReset" type="button">↺ 초기화</button>
+                    </div>
+                  </div>
+                </div>
+                <div class="lu-right">
+                  <section class="lu-card lu-meal" aria-label="오늘의 급식">
+                    <div class="lu-card-head">
+                      <span class="lu-h">🍱 <span id="luMealLbl">오늘의 급식</span></span>
+                      <span class="lu-meal-date" id="luMealDate"></span>
+                      <span class="lu-kcal" id="luKcal" hidden></span>
+                      <span class="lu-sp"></span>
+                      <button class="lu-pill" id="luAllergy" type="button" title="알레르기 번호 보기 켜기/끄기">알레르기 번호 ON</button>
+                      <button class="lu-pill" id="luMealRefresh" type="button" title="급식 메뉴 새로고침">↻ 새로고침</button>
+                    </div>
+                    <div class="lu-meal-body" id="luMealBody"></div>
+                  </section>
+                  <section class="lu-card lu-notice" aria-label="점심시간 공지사항">
+                    <div class="lu-card-head"><span class="lu-h">📢 공지사항</span></div>
+                    <div class="lu-notice-body" id="luNotice" contenteditable="true" spellcheck="false" role="textbox" aria-multiline="true" aria-label="점심시간 공지사항 (눌러서 쓰기)" data-ph="여기를 눌러 오늘의 공지사항을 적어 두세요"></div>
+                  </section>
+                </div>
+              </div>
+
+              <!-- 🎒 하교 화면 — 인사 문구 + 하교 방법별 카드 + 준비물 체크 -->
+              <div class="scr-home" id="scrHome" hidden>
+                <div class="sh-top">
+                  <span class="sh-date" id="shDate">1월 2일 토요일</span>
+                  <span class="sh-note" id="shNote" hidden></span>
+                  <div class="sh-daytabs" id="shDays" role="tablist" aria-label="요일별 하교 안내"></div>
+                </div>
+                <div class="sh-greet" id="shGreet" contenteditable="true" spellcheck="false" role="textbox" aria-label="하교 인사 문구 (눌러서 고치기)" data-ph="인사 문구를 써 넣으세요"></div>
+                <div class="sh-cards" id="shCards"></div>
+                <div class="sh-prep" id="shPrep"></div>
+              </div>
             </div>
-            <div class="scr-hint">💡 글자를 눌러 바로 고치면 저절로 저장돼요</div>
           </div>
         </div>
       </section>
@@ -570,6 +630,7 @@
     <button class="bn-item" data-tab="pick"><span class="bn-ico">🎲</span><span class="bn-lbl">발표 뽑기</span></button>
     <button class="bn-item" data-tab="clean"><span class="bn-ico">🧹</span><span class="bn-lbl">청소·역할</span></button>
     <button class="bn-item" data-tab="screen"><span class="bn-ico">🖥️</span><span class="bn-lbl">화면</span></button>
+    <button class="bn-off" id="bnOff" type="button" title="화면 끄기" aria-label="화면 끄기"><span class="bn-ico" aria-hidden="true">⏻</span><span class="bn-lbl">화면 끄기</span></button>
   </nav>
 </div>
 
@@ -593,21 +654,25 @@
 <div class="modal-root" id="modalRoot"></div>
 <div class="toast-root" id="toastRoot" aria-live="polite"></div>
 
-<script src="js/v150/util.js?v=1.5.0"></script>
-<script src="js/v150/audio.js?v=1.5.0"></script>
-<script src="js/v150/prewarn.js?v=1.5.0"></script>
-<script src="js/v150/donealert.js?v=1.5.0"></script>
-<script src="js/v150/sprites.js?v=1.5.0"></script>
-<script src="js/v150/timer.js?v=1.5.0"></script>
-<script src="js/v150/checklist.js?v=1.5.0"></script>
-<script src="js/v150/memo.js?v=1.5.0"></script>
-<script src="js/v150/notice.js?v=1.5.0"></script>
-<script src="js/v150/drop-engine.js?v=1.5.0"></script>
-<script src="js/v150/drop-game.js?v=1.5.0"></script>
-<script src="js/v150/picker.js?v=1.5.0"></script>
-<script src="js/v150/clean.js?v=1.5.0"></script>
-<script src="js/v150/settings.js?v=1.5.0"></script>
-<script src="js/v150/screen.js?v=1.5.0"></script>
-<script src="js/v150/app.js?v=1.5.0"></script>
+<script src="js/v160/util.js?v=1.6.0"></script>
+<script src="js/v160/audio.js?v=1.6.0"></script>
+<script src="js/v160/prewarn.js?v=1.6.0"></script>
+<script src="js/v160/donealert.js?v=1.6.0"></script>
+<script src="js/v160/sprites.js?v=1.6.0"></script>
+<script src="js/v160/timer.js?v=1.6.0"></script>
+<script src="js/v160/checklist.js?v=1.6.0"></script>
+<script src="js/v160/memo.js?v=1.6.0"></script>
+<script src="js/v160/notice.js?v=1.6.0"></script>
+<script src="js/v160/drop-engine.js?v=1.6.0"></script>
+<script src="js/v160/drop-game.js?v=1.6.0"></script>
+<script src="js/v160/picker.js?v=1.6.0"></script>
+<script src="js/v160/clean.js?v=1.6.0"></script>
+<script src="js/v160/meals.js?v=1.6.0"></script>
+<script src="js/v160/dismiss.js?v=1.6.0"></script>
+<script src="js/v160/lunch.js?v=1.6.0"></script>
+<script src="js/v160/settings.js?v=1.6.0"></script>
+<script src="js/v160/screen.js?v=1.6.0"></script>
+<script src="js/v160/pullrefresh.js?v=1.6.0"></script>
+<script src="js/v160/app.js?v=1.6.0"></script>
 </body>
 </html>
