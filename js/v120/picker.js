@@ -69,6 +69,8 @@
   const S = {
     mode: 'order', theme: 'race', status: 'idle', // idle | countdown | running | spinning | done
     exclude: false, picked: [],
+    personGame: 'drop',                 // 개인 뽑기 안의 3종 — wheel(기본 룰렛) | drop(정글 드롭) | udang(우당탕탕 달리기)
+    prevGame: 'drop',                   // 우당탕탕 달리기에서 ‘← 원래 화면으로’ 돌아갈 게임
     personTheme: 'race', orderTheme: 'race',
     groups: null, racers: [], candidates: null, order: [], winner: null,
     token: 0, raf: 0, geo: null, liveKey: '', confettiRun: 0,
@@ -87,7 +89,11 @@
   if (pm === 'group' || pm === 'order') pm = 'order';       // v1.0.1의 ‘group’ → 모둠 순서로 이어 감
   if (!['person', 'draw', 'order'].includes(pm)) pm = 'order';
   S.mode = pm;
-  /* r2 확정: 개인 뽑기·모둠 뽑기 = 룰렛 전용 / 모둠 순서 = 달리기 전용 */
+  const pg0 = CT.store.get('ct_pick_pgame_v1', 'drop');
+  S.personGame = ['wheel', 'drop', 'udang'].includes(pg0) ? pg0 : 'drop';
+  if (S.personGame === 'udang') S.personGame = 'drop';     // 다시 열면 게임은 정글 드롭부터
+  S.prevGame = S.personGame === 'wheel' ? 'wheel' : 'drop';
+  /* v1.3.0: 개인 뽑기 안에 3종(기본 룰렛·정글 드롭·우당탕탕 달리기) / 모둠 뽑기 = 룰렛 / 모둠 순서 = 달리기 */
   S.theme = pm === 'order' ? S.orderTheme : 'wheel';
   S.filter = ['all', 'M', 'F', 'odd', 'even'].includes(prefs.filter) ? prefs.filter : 'all';
   S.exclude = !!CT.store.get('ct_pick_exclude_v1', false);
@@ -95,8 +101,48 @@
 
   function savePrefs() {
     CT.store.set('ct_pick_prefs_v1', { mode: S.mode, theme: S.theme, orderTheme: S.orderTheme, filter: S.filter });
+    CT.store.set('ct_pick_pgame_v1', S.personGame === 'udang' ? (S.prevGame || 'drop') : S.personGame);
     CT.store.set('ct_pick_exclude_v1', S.exclude);
     CT.store.set('ct_picked_v1', S.picked);
+  }
+
+  /* ───────── 🏃 우당탕탕 달리기 — 원본 게임을 우리 화면 영역에 꽉 차게 iframe 으로 ─────────
+     원작자 코드는 복사·재배포하지 않고 원본 주소만 임베드한다. 분류를 누르면 곧바로 뜨고,
+     ‘← 원래 화면으로’를 누르면 iframe 을 내려 원래 화면(정글 드롭 등)으로 돌아간다. */
+  const UDANG_URL = 'https://nolijarang-race.wooki-ssam.chatgpt.site/Race42';
+  function udangLoad() {
+    if (!els.udFrame) return;
+    if (els.udFrame.getAttribute('src') !== UDANG_URL) els.udFrame.setAttribute('src', UDANG_URL);
+  }
+  function udangUnload() {
+    if (!els.udFrame) return;
+    if (els.udFrame.getAttribute('src') !== 'about:blank') els.udFrame.setAttribute('src', 'about:blank');
+  }
+  /* 우당탕탕 달리기는 바깥 게임이라 명단을 못 넣어 준다 — 지금 필터의 학생 이름을 줄바꿈으로 복사해 준다 */
+  function udangNames() {
+    const stus = students();
+    return personalPool(true).map((i) => CT.studentLabel(i, stus[i]));
+  }
+  function syncUdCopy() {
+    const btn = els.udCopy; if (!btn) return;
+    const n = udangNames().length;
+    btn.textContent = `📋 ${FILTER_LABEL[S.filter]} 명단 복사 (${n}명)`;
+  }
+  function copyUdangNames() {
+    const names = udangNames();
+    if (!names.length) { CT.toast('이 조건에 맞는 학생이 없어요 — 필터나 성별 설정을 확인해 주세요'); return; }
+    const text = names.join('\n');
+    const done = () => { CT.audio.pop(); CT.toast(`${FILTER_LABEL[S.filter]} ${names.length}명 이름을 복사했어요`); };
+    const fallback = () => {
+      try {
+        const ta = document.createElement('textarea');
+        ta.value = text; ta.style.position = 'fixed'; ta.style.opacity = '0';
+        document.body.appendChild(ta); ta.focus(); ta.select();
+        document.execCommand('copy'); ta.remove(); done();
+      } catch (e) { CT.toast('복사가 안 됐어요. 직접 선택해서 복사해 주세요'); }
+    };
+    if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(text).then(done).catch(fallback);
+    else fallback();
   }
   /* 개인 뽑기 대상 필터 — 전체 · 남 · 여 · 홀수(번호) · 짝수(번호) */
   function personalPool(ignoreExclude) {
@@ -128,7 +174,9 @@
   function badgeText() {
     if (S.mode === 'person') {
       const n = personalPool().length;
-      return `🐒 개인 뽑기 · 정글 드롭 · ${S.filter === 'all' ? '' : FILTER_LABEL[S.filter] + ' '}${n}명`;
+      const game = S.personGame === 'wheel' ? '기본 룰렛' : S.personGame === 'udang' ? '우당탕탕 달리기' : '정글 드롭';
+      const ico = S.personGame === 'wheel' ? '🎡' : S.personGame === 'udang' ? '🏃' : '🐒';
+      return `${ico} 개인 뽑기 · ${game} · ${S.filter === 'all' ? '' : FILTER_LABEL[S.filter] + ' '}${n}명`;
     }
     const n = CT.getGroups().count;
     if (S.mode === 'draw') return `🎡 모둠 뽑기 · ${n}개 모둠`;
@@ -171,7 +219,18 @@
       b.hidden = false;
       b.classList.toggle('on', b.dataset.ptheme === S.theme);
     });
+    syncGames();
     syncFilterBtns();
+  }
+  /* 개인 뽑기 안의 3종 게임 선택기 (기본 룰렛 · 정글 드롭 · 우당탕탕 달리기) */
+  function syncGames() {
+    if (!els.games) return;
+    els.games.hidden = S.mode !== 'person';
+    els.games.querySelectorAll('[data-pgame]').forEach((b) => {
+      const on = b.dataset.pgame === S.personGame;
+      b.classList.toggle('on', on);
+      b.setAttribute('aria-pressed', on ? 'true' : 'false');
+    });
   }
   function syncExcludeBtn() {
     [els.exclude, els.excludeW, els.drExclude].forEach((b) => {
@@ -454,13 +513,23 @@
   }
 
   function applyThemeView() {
-    const isDrop = S.mode === 'person';
+    const person = S.mode === 'person';
+    const pg = person ? S.personGame : '';
+    const isDrop = person && pg === 'drop';
+    const isUdang = person && pg === 'udang';
     const race = S.mode === 'order' && isRaceTheme(S.theme);
     els.raceArena.hidden = !race;
     els.dropArena.hidden = !isDrop;
-    els.wheelArena.hidden = race || isDrop;
-    if (els.bottom) els.bottom.hidden = isDrop;
-    if (els.filter) els.filter.hidden = !isDrop;
+    if (els.udangArena) els.udangArena.hidden = !isUdang;
+    els.wheelArena.hidden = race || isDrop || isUdang;
+    if (els.bottom) els.bottom.hidden = isDrop || isUdang;
+    if (els.filter) els.filter.hidden = !person;
+    if (isUdang) {
+      syncTopButtons(); syncExcludeBtn(); updateButtons();
+      syncUdCopy(); udangLoad();
+      return;
+    }
+    udangUnload();
     if (isDrop) {
       syncTopButtons(); syncExcludeBtn(); updateButtons();
       syncDropPool();
@@ -477,13 +546,14 @@
       layoutRace();
       renderRaceIdleUI();
     } else {
+      /* 룰렛 — 모둠 뽑기 · 개인 뽑기 기본 룰렛 */
       els.wheelBadge.textContent = badgeText();
       els.excludeW.hidden = S.mode !== 'person';
       buildWheelItems();
       applyWheelIdleView();
       if (S.mode === 'person') {
         setSay(S.wheel.items.length ? '📣 룰렛을 돌려 오늘의 발표자를 뽑아요!' : '🙋 이 조건에 맞는 학생이 없어요 — 필터나 성별 설정을 확인해 주세요!');
-        setRanks('');
+        setRanks(S.wheel.items.length ? `<span class="rk-empty">${S.wheel.items.length}명이 룰렛에 올라갔어요 · GO! 를 눌러요</span>` : '');
       } else {
         setSay('📣 룰렛을 돌려 오늘의 발표 모둠을 뽑아요!');
         setRanks('<span class="rk-empty">룰렛을 돌리면 1개 모둠이 뽑혀요</span>');
@@ -1378,7 +1448,17 @@
   function setFilter(f) {
     if (S.status !== 'idle' || !['all', 'M', 'F', 'odd', 'even'].includes(f) || f === S.filter) return;
     S.filter = f; savePrefs(); syncFilterBtns(); CT.audio.tick();
-    if (S.mode === 'person') { syncDropPool(); return; }
+    if (S.mode === 'person') {
+      if (S.personGame === 'udang') { syncUdCopy(); return; }
+      if (S.personGame === 'wheel') {
+        els.wheelBadge.textContent = badgeText();
+        buildWheelItems(); applyWheelIdleView();
+        setSay(S.wheel.items.length ? `📣 ${FILTER_LABEL[S.filter]} ${S.wheel.items.length}명 룰렛이 준비됐어요!` : '🙋 이 조건에 맞는 학생이 없어요 — 필터나 성별 설정을 확인해 주세요!');
+        syncUdCopy();
+        return;
+      }
+      syncDropPool(); syncUdCopy(); return;
+    }
     els.wheelBadge.textContent = badgeText();
     buildWheelItems(); applyWheelIdleView();
     setSay(S.wheel.items.length ? `📣 ${FILTER_LABEL[S.filter]} ${S.wheel.items.length}명 룰렛이 준비됐어요!` : '🙋 이 조건에 맞는 학생이 없어요 — 필터나 성별 설정을 확인해 주세요!');
@@ -1401,8 +1481,22 @@
     CT.audio.tick();
   }
 
+  /* 개인 뽑기 3종 게임 전환 — 기본 룰렛 · 정글 드롭 · 우당탕탕 달리기 */
+  function setPersonGame(g) {
+    if (!['wheel', 'drop', 'udang'].includes(g)) return;
+    if (S.mode !== 'person' || S.personGame === g) return;
+    if (g === 'udang') { if (S.personGame !== 'udang') S.prevGame = S.personGame; }
+    else S.prevGame = g;
+    S.token++; cancelAnimationFrame(S.raf);
+    S.personGame = g;
+    savePrefs();
+    resetToIdle();
+    CT.audio.tick();
+  }
+
   function bind() {
     els.modes.addEventListener('click', (e) => { const b = e.target.closest('[data-pmode]'); if (b) switchSetting('mode', b.dataset.pmode); });
+    if (els.games) els.games.addEventListener('click', (e) => { const b = e.target.closest('[data-pgame]'); if (b) setPersonGame(b.dataset.pgame); });
     els.themes.addEventListener('click', (e) => { const b = e.target.closest('[data-ptheme]'); if (b) switchSetting('theme', b.dataset.ptheme); });
     if (els.filter) els.filter.addEventListener('click', (e) => {
       const b = e.target.closest('[data-pfilter]'); if (!b) return;
@@ -1410,10 +1504,15 @@
     });
     els.sound.addEventListener('click', () => CT.audio.setEnabled(!CT.audio.enabled));
     els.go.addEventListener('click', () => {
-      if (S.status !== 'idle' || S.mode === 'person') return;
+      if (S.status !== 'idle') return;
+      if (S.mode === 'person') { if (S.personGame === 'wheel') wheelAction(); return; }
       if (isRaceTheme(S.theme)) startRace(); else wheelAction();
     });
-    els.wheelHub.addEventListener('click', () => { if (S.status === 'idle' && S.mode !== 'person') wheelAction(); });
+    els.wheelHub.addEventListener('click', () => {
+      if (S.status !== 'idle') return;
+      if (S.mode === 'person' && S.personGame !== 'wheel') return;
+      wheelAction();
+    });
     els.again.addEventListener('click', () => { CT.audio.tick(); resetToIdle(); });
     [els.exclude, els.excludeW, els.drExclude].forEach((b) => b && b.addEventListener('click', () => {
       S.exclude = !S.exclude; savePrefs(); syncExcludeBtn(); CT.audio.tick();
@@ -1426,6 +1525,11 @@
       renderPickedUI(); syncExcludeBtn(); updateButtons();
     }));
     if (els.dropPickedReset) els.dropPickedReset.addEventListener('click', () => { CT.audio.tick(); resetPicked(); });
+    if (els.udBack) els.udBack.addEventListener('click', () => {
+      CT.audio.tick();
+      setPersonGame(S.prevGame && S.prevGame !== 'udang' ? S.prevGame : 'drop');
+    });
+    if (els.udCopy) els.udCopy.addEventListener('click', copyUdangNames);
     els.ranks.addEventListener('click', (e) => { if (e.target.closest('[data-reset-picked]')) resetPicked(); });
     els.wheelPicked.addEventListener('click', (e) => { if (e.target.closest('[data-reset-picked]')) resetPicked(); });
     [els.groupPick, els.groupPickW].forEach((bar) => {
@@ -1457,7 +1561,8 @@
       groupPick: $('#pkGroupPick'), groupPickW: $('#pkGroupPickW'), track: $('#pkTrack'), lanes: $('#pkLanes'), runners: $('#pkRunners'), world: $('#pkWorld'), rulerWorld: $('#pkRulerWorld'), ruler: $('#pkRuler'), speedFx: $('#pkSpeedFx'),
       raceFx: $('#pkRaceFx'), countdown: $('#pkCountdown'), fx: $('#pkFx'), fxW: $('#pkFxW'),
       result: $('#pkResult'), resultW: $('#pkResultW'), say: $('#pkSay'), ranks: $('#pkRanks'), go: $('#pkGo'), again: $('#pkAgain'),
-      wheelWrap: $('#wheelWrap'), wheelSvg: $('#wheelSvg'), wheelPointer: $('#wheelPointer'), wheelHub: $('#wheelHubBtn'), wheelNow: $('#wheelNow'), wheelPicked: $('#wheelPicked')
+      wheelWrap: $('#wheelWrap'), wheelSvg: $('#wheelSvg'), wheelPointer: $('#wheelPointer'), wheelHub: $('#wheelHubBtn'), wheelNow: $('#wheelNow'), wheelPicked: $('#wheelPicked'),
+      udangArena: $('#pkUdangArena'), udFrame: $('#udFrame'), udBack: $('#udBack'), udOpen: $('#udOpen'), udCopy: $('#udCopy'), games: $('#pkGames')
     };
     const n = students().length; S.picked = S.picked.filter((i) => i < n && i >= 0);
     syncTopButtons(); syncExcludeBtn(); bind();
@@ -1487,10 +1592,14 @@
   CT.picker = {
     init,
     onShow: () => {
-      if (S.mode === 'person') { if (CT.dropGame) CT.dropGame.onShow(); return; }
+      if (S.mode === 'person') {
+        if (S.personGame === 'udang') { udangLoad(); syncUdCopy(); return; }
+        if (S.personGame === 'drop') { if (CT.dropGame) CT.dropGame.onShow(); return; }
+        syncTopButtons(); return;
+      }
       if (S.mode === 'order' && isRaceTheme(S.theme)) { layoutRace(); if (S.status === 'running') { try { if (S.theme === 'car') CT.audio.startCarBgm(); else CT.audio.startAnimalBgm(); } catch (e) {} } }
     },
-    onHide: () => { try { CT.audio.stopRaceBgm(); } catch (e) {} if (CT.dropGame) CT.dropGame.onHide(); },
+    onHide: () => { try { CT.audio.stopRaceBgm(); } catch (e) {} udangUnload(); if (CT.dropGame) CT.dropGame.onHide(); },
     onRosterChange: () => {
       const n = students().length; S.picked = S.picked.filter((i) => i < n && i >= 0); savePrefs();
       if (S.status === 'idle') resetToIdle();

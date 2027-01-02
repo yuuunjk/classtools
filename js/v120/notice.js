@@ -3,7 +3,7 @@
   const CT = window.CT;
   const $ = CT.$;
   const SCALES = [0.75, 0.85, 1, 1.15, 1.3, 1.5];   // (구 % 설정 호환용)
-  const FONT_SIZES = [22, 26, 30, 34, 38, 44, 50, 56, 64, 72];
+  const FONT_SIZES = [18, 22, 26, 30, 34, 38, 44, 50, 56, 64, 72, 84];
   const COLORS = ['white', 'yellow', 'pink', 'mint'];
   function defaultFontPx() {
     const w = window.innerWidth || 1368;
@@ -42,11 +42,11 @@
     if (!CT.store.set('ct_notice_v1', S.data)) CT.toast('저장 공간이 부족해 알림장을 저장하지 못했어요');
   }
 
-  function newLine(text, color) { return { text: text || '', color: color || S.color, check: false }; }
+  function newLine(text, color) { return { text: text || '', color: color || S.color, check: false, star: false }; }
   function loadDate() {
     const d = S.data[S.dateKey];
     S.lines = (d && Array.isArray(d.lines) && d.lines.length)
-      ? d.lines.map((l) => ({ text: String(l.text || ''), color: COLORS.includes(l.color) ? l.color : 'white', check: !!l.check }))
+      ? d.lines.map((l) => ({ text: String(l.text || ''), color: COLORS.includes(l.color) ? l.color : 'white', check: !!l.check, star: !!l.star }))
       : [newLine('', S.color)];
     S.active = -1;
   }
@@ -58,11 +58,13 @@
 
   function renderLines(focusIdx, caret) {
     els.lines.innerHTML = S.lines.map((l, i) => `
-      <div class="nt-line ${S.numbering ? '' : 'no-num'}" data-i="${i}" data-color="${l.color}">
+      <div class="nt-line ${S.numbering ? '' : 'no-num'}${l.star ? ' star' : ''}" data-i="${i}" data-color="${l.color}">
         <span class="nt-line-num">${i + 1}.</span>
-        <div class="nt-text" contenteditable="plaintext-only" spellcheck="false">${CT.esc(l.text)}</div>
+        <div class="nt-text" contenteditable="plaintext-only" spellcheck="false" style="font-size:${S.fontPx}px">${CT.esc(l.text)}</div>
+        <button class="nt-line-star" type="button" aria-pressed="${l.star ? 'true' : 'false'}" title="중요 항목 별표" aria-label="중요 항목 별표">${l.star ? '⭐' : '☆'}</button>
         <button class="nt-line-del" type="button" title="이 줄 지우기" aria-label="이 줄 지우기">✕</button>
       </div>`).join('');
+    els.lines.classList.toggle('has-star', S.lines.some((l) => l.star));
     if (focusIdx != null && focusIdx >= 0) {
       const el = els.lines.querySelector(`.nt-line[data-i="${focusIdx}"] .nt-text`);
       if (el) focusText(el, caret);
@@ -86,6 +88,8 @@
   function syncScaleUI() {
     els.panel.style.setProperty('--ntfsz', S.fontPx + 'px');
     els.fontVal.textContent = S.fontPx + 'px';
+    /* 안전장치 — CSS 변수 상속이 어떤 브라우저·캐시에서 빠져도 본문 글자 크기는 바로 바뀌게 직접 지정 */
+    if (els.lines) els.lines.querySelectorAll('.nt-text').forEach((t) => { t.style.fontSize = S.fontPx + 'px'; });
   }
   function syncNumUI() {
     els.numToggle.textContent = S.numbering ? '1. 번호 ON' : '1. 번호 OFF';
@@ -170,10 +174,23 @@
 
   function bindLines() {
     els.lines.addEventListener('click', (e) => {
+      const star = e.target.closest('.nt-line-star');
+      if (star) {
+        const lineEl = star.closest('.nt-line'); const i = Number(lineEl.dataset.i);
+        if (!S.lines[i]) return;
+        S.lines[i].star = !S.lines[i].star;
+        lineEl.classList.toggle('star', S.lines[i].star);
+        star.textContent = S.lines[i].star ? '⭐' : '☆';
+        star.setAttribute('aria-pressed', S.lines[i].star ? 'true' : 'false');
+        els.lines.classList.toggle('has-star', S.lines.some((l) => l.star));
+        saveData();
+        CT.audio.tick();
+        return;
+      }
       const del = e.target.closest('.nt-line-del');
       if (del) {
         const lineEl = del.closest('.nt-line'); const i = Number(lineEl.dataset.i);
-        if (S.lines.length === 1) { S.lines[0].text = ''; S.lines[0].check = false; renderLines(0, 0); }
+        if (S.lines.length === 1) { S.lines[0].text = ''; S.lines[0].check = false; S.lines[0].star = false; renderLines(0, 0); }
         else {
           const snap = JSON.parse(JSON.stringify(S.lines));
           S.lines.splice(i, 1);

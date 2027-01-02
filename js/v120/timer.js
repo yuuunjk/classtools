@@ -13,11 +13,27 @@
     mode: 'digital',
     clockMode: 'analog',
     title: CT.store.get('ct_timer_title_v1', '') || '',
+    titles: { timer: '', sw: '' },        // 타이머(디지털·파이) 공통 제목 / 스톱워치 제목 — 따로 기억
     clock24: CT.store.get('ct_clock24_v1', true) !== false,
     digital: { total: 15 * 60 * 1000, remaining: 15 * 60 * 1000, running: false, endAt: 0, lastMin: 15 },
     pomo: { focusMin: 25, focusSec: 0, breakMin: 5, breakSec: 0, phase: 'focus', remaining: 25 * 60 * 1000, running: false, endAt: 0, sessions: 0 },
     sw: { elapsed: 0, running: false, startAt: 0, laps: [] }
   };
+
+  /* 활동 제목 — 디지털·파이 타이머는 함께, 스톱워치는 따로 (구 문자열 저장값 호환) */
+  (function loadTitles() {
+    const t = CT.store.get('ct_timer_title_v1', '');
+    if (typeof t === 'string') S.titles.timer = t;
+    else if (t && typeof t === 'object' && typeof t.timer === 'string') S.titles.timer = t.timer;
+    const sw = CT.store.get('ct_sw_title_v1', '');
+    S.titles.sw = typeof sw === 'string' ? sw : '';
+    S.title = S.titles.timer;
+  })();
+  function titleOf(m) { return m === 'stopwatch' ? S.titles.sw : S.titles.timer; }
+  function saveTitle(m, v) {
+    if (m === 'stopwatch') { S.titles.sw = v; CT.store.set('ct_sw_title_v1', v); }
+    else { S.titles.timer = v; S.title = v; CT.store.set('ct_timer_title_v1', v); }
+  }
 
   /* 오늘 뽀모도로 세션 수 + 파이 타이머 저장값 */
   (function loadPomoSessions() {
@@ -219,7 +235,12 @@
     els.ringSvg.toggleAttribute('hidden', m !== 'stopwatch');
     if (els.pie) els.pie.toggleAttribute('hidden', m !== 'pomo');
     els.controls.hidden = false;
-    if (els.titleRow) els.titleRow.hidden = m === 'stopwatch';
+    if (els.titleRow) els.titleRow.hidden = false;
+    /* 모드를 바꾸면 그 모드의 활동 제목을 입력칸에 보여 준다(입력 중이면 건드리지 않음) */
+    if (els.title && document.activeElement !== els.title) {
+      const tv = titleOf(m);
+      if (els.title.value !== tv) els.title.value = tv;
+    }
     els.laps.hidden = m !== 'stopwatch';
     els.skip.hidden = m === 'digital';
     els.skip.disabled = m === 'stopwatch' ? (S.sw.elapsed <= 0 && !S.sw.running) : false;   // 스톱워치를 거쳐도 파이 '건너뛰기'가 잠기지 않게
@@ -257,8 +278,8 @@
     } else {
       const w = S.sw;
       const el = w.running ? w.elapsed + (Date.now() - w.startAt) : w.elapsed;
-      els.label.hidden = false;
-      els.label.textContent = w.running ? '• 기록 중' : '• 스톱워치';
+      els.label.hidden = !w.running;                     // r1: 고정 ‘스톱워치’ 문구 대신 활동 제목만 크게
+      els.label.textContent = w.running ? '• 기록 중' : '';
       els.time.textContent = fmtSW(el);
       setRing(els.prog, (el % 60000) / 60000, els.knob);
       els.prog.style.stroke = '#F4A928';
@@ -477,12 +498,12 @@
       inp.addEventListener('keydown', (e) => { if (e.key === 'Enter' && !e.isComposing) { e.preventDefault(); applyDigitalInputs(); toggleStart(); } });
     });
     if (els.title) {
-      els.title.value = S.title;
+      els.title.value = titleOf(S.mode);
       els.title.addEventListener('input', CT.debounce(() => {
-        S.title = els.title.value; CT.store.set('ct_timer_title_v1', S.title);
+        saveTitle(S.mode, els.title.value);
       }, 200));
       els.title.addEventListener('keydown', (e) => {
-        if (e.key === 'Enter' && !e.isComposing) { e.preventDefault(); els.title.blur(); if (S.mode !== 'stopwatch' && !S.digital.running && S.mode === 'digital') toggleStart(); }
+        if (e.key === 'Enter' && !e.isComposing) { e.preventDefault(); saveTitle(S.mode, els.title.value); els.title.blur(); if (S.mode === 'digital' && !S.digital.running) toggleStart(); }
       });
     }
     els.full.addEventListener('click', toggleFull);

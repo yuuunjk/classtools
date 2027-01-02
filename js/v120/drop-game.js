@@ -79,11 +79,13 @@
   function visibleSize(z) { return { vw: D.dims.cw / z, vh: D.dims.ch / z }; }
   function idleZoom() { return Math.max(0.08, Math.min(D.dims.cw / W, D.dims.ch / (H * 0.42))); }
 
-  /* 카메라 — ‘선두 그룹’(아직 달리는 상위 20%, 최대 5명)의 평균 높이를 부드럽게 추적한다.
-     한 명이 우연히 장애물을 뚫고 빠져나가도 카메라가 휙 따라 내려가지 않고,
-     다 같이 블록·버섯에 통통 튕기며 내려오는 모습이 화면 가득 보인다.
+  /* 카메라 — ‘선두 그룹’(아직 달리는 1등~5등)이 확대 화면 한 곳에 함께 모여 보이게 추적한다.
+     y 가 클수록 앞선다(아래로 내려갈수록 선두). 1등이 화면 중단~아래쪽에 여유 있게 보이고
+     5등까지 위쪽에 함께 들어오도록 세로 위치를 잡고, 간격이 아주 크면 과도하게 축소하지 않는 선(최대 22%)에서만 살짝 줌아웃한다.
      무리의 절반 이상이 폭포 깔때기 입구를 지나면 ‘결승 뷰’(깔때기+거품 폭포+결승선)로 자연 전환. */
   const FINAL_H = 930;                                   // 결승 뷰에 담는 월드 높이
+  const LEAD_SPAN = 0.72;                                // 5등~1등이 차지할 화면 비율(위·아래 여유 14%씩)
+  const ZOOM_MIN = 0.78;                                 // 최소 배율(zRun 대비) — 과도한 축소 방지
   function finalView() {
     const { cw, ch } = D.dims;
     const zRun = Math.max(cw / W, ch / VIEW_H);
@@ -111,18 +113,29 @@
     const vw = cw / z, vh = ch / z;
     if (!e) return { z, tx: (W - vw) / 2, ty: 0 };
     if (act.length) {
-      /* 선두 그룹: 가장 낮이 내려간 상위 20%(1~5명)의 평균 y */
-      const ys = act.map((b) => b.y).sort((a, b2) => a - b2);
-      const k = Math.max(1, Math.min(5, Math.round(ys.length * 0.2)));
-      let ay = 0; for (let i = 0; i < k; i++) ay += ys[i];
-      ay /= k;
-      let ty = ay - 0.30 * vh;
-      /* 좌우: 선두 그룹 + 화면 안 무리의 평균 x */
-      let sx = 0, sc = 0;
-      for (let i = 0; i < act.length; i++) if (act[i].y <= ay + vh * 0.9) { sx += act[i].x; sc++; }
-      const cx = sc ? sx / sc : CX;
-      const tx = vw >= W ? (W - vw) / 2 : clamp(cx - vw / 2, 0, W - vw);
-      ty = clamp(ty, 0, Math.max(0, H - vh));
+      /* 선두 그룹: 1등(가장 앞 = y 가 가장 큼)부터 5등까지 */
+      const s = act.slice().sort((a, b) => b.y - a.y);
+      const k = Math.min(5, s.length);
+      const y1 = s[0].y;                                 // 1등(가장 앞)
+      const y5 = s[k - 1].y;                             // 5등(5명 미만이면 맨 뒤)
+      const gap = Math.max(0, y1 - y5);
+      /* 동적 줌 — 1등~5등이 화면(위 14% ~ 아래 86%)에 함께 들어오는 가장 큰 배율. ZOOM_MIN 밑으로는 줄이지 않는다 */
+      let z = zRun;
+      const needH = gap / LEAD_SPAN;
+      if (ch / z < needH) z = Math.max(zRun * ZOOM_MIN, ch / needH);
+      z = Math.min(zRun, z);
+      const vw2 = cw / z, vh2 = ch / z;
+      /* 세로: 1등이 화면 중단~아래(56~88%)에 오고, 5등은 그 위(14% 이상)에 함께 보이게.
+         최소 배율에서도 5등이 위로 넘치면 1등이 잘리지 않는 선에서만 조금 내린다 */
+      const gf = gap / vh2;
+      const leadFrac = Math.min(0.88, Math.max(0.56, 0.50 + gf / 2));
+      let ty = y1 - leadFrac * vh2;
+      const topEdge = y5 - 0.06 * vh2;                   // 5등이 화면 맨 위 6% 안쪽으로는 나가지 않게
+      if (ty > topEdge) ty = Math.max(topEdge, y1 - 0.92 * vh2);
+      /* 좌우: 선두 그룹 5명의 평균 x */
+      let cx = 0; for (let i = 0; i < k; i++) cx += s[i].x; cx /= k;
+      const tx = vw2 >= W ? (W - vw2) / 2 : clamp(cx - vw2 / 2, 0, W - vw2);
+      ty = clamp(ty, 0, Math.max(0, H - vh2));
       return { z, tx, ty };
     }
     return { z, tx: (W - vw) / 2, ty: H - vh };
@@ -146,15 +159,29 @@
     const kz = 1 - Math.exp(-dt * (run ? 4.5 : 9));
     D.cam.z += (t.z - D.cam.z) * kz;
     const vw = D.dims.cw / D.cam.z, vh = D.dims.ch / D.cam.z;
-    /* 부드러운 댐핑 + 최대 스크롤 속도 제한(휙! 급강하 방지) */
+    /* 부드러운 댐핑 + 최대 스크롤 속도 제한 — 선두가 빨리 내려가도 화면 안에서 놓치지 않게 */
     const kmax = 2.4;
-    let dy = (t.ty - D.cam.y) * (1 - Math.exp(-dt * (run ? 3.6 : 9)));
-    const capY = 1250 * dt; dy = clamp(dy, -capY * kmax, capY);
-    let dx = (t.tx - D.cam.x) * (1 - Math.exp(-dt * (run ? 4.0 : 9)));
-    const capX = 1500 * dt; dx = clamp(dx, -capX, capX);
+    let dy = (t.ty - D.cam.y) * (1 - Math.exp(-dt * (run ? 6.2 : 9)));
+    const capY = 2400 * dt; dy = clamp(dy, -capY * kmax, capY);
+    let dx = (t.tx - D.cam.x) * (1 - Math.exp(-dt * (run ? 5.0 : 9)));
+    const capX = 1800 * dt; dx = clamp(dx, -capX, capX);
     D.cam.y += dy; D.cam.x += dx;
-    D.cam.x = clamp(D.cam.x, Math.min(0, (W - vw) / 2) - 2, Math.max(0, W - vw) + 2);
+    if (vw >= W) D.cam.x = (W - vw) / 2;
+    else D.cam.x = clamp(D.cam.x, -2, W - vw + 2);
     D.cam.y = clamp(D.cam.y, 0, Math.max(0, H - vh));
+    /* 안전장치 — 1등이 화면 위 10% ~ 아래 90% 밖으로 나가지 않게 (결승 뷰 전환 중에는 제외) */
+    if (run && !(D.finalHold > 0)) {
+      const e2 = D.engine;
+      let y1 = -1;
+      if (e2) { const bs = e2.balls; for (let i = 0; i < bs.length; i++) { const b = bs[i]; if (!b.finished && !b.done && b.y > y1) y1 = b.y; } }
+      if (y1 > 0) {
+        const vhNow = D.dims.ch / D.cam.z;
+        const lo = y1 - 0.90 * vhNow, hi = y1 - 0.10 * vhNow;
+        if (D.cam.y < lo) D.cam.y += (lo - D.cam.y) * (1 - Math.exp(-dt * 24));
+        else if (D.cam.y > hi) D.cam.y += (hi - D.cam.y) * (1 - Math.exp(-dt * 24));
+        D.cam.y = clamp(D.cam.y, 0, Math.max(0, H - vhNow));
+      }
+    }
   }
 
   /* ══════════ 월드 그리기 ══════════ */

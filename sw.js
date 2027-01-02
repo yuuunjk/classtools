@@ -1,12 +1,12 @@
-/* 교실 도구 · classtools v1.2.0 r1 (정글 드롭 전체맵 재구현 — 화석 터널·회전 뼈다귀·화난 원숭이·바나나·전원 너구리·선두 그룹 카메라 · 테마별 레이싱 BGM · 시나리오 C 엎치락뒤치락 · 청소 음영 줄 간격)  (https://yuuunjk.github.io/classtools/)
+/* 교실 도구 · classtools v1.3.0 (정글 드롭 1~5등 선두 그룹 카메라·동적 줌 · 우당탕탕 달리기 iframe 연동 · 좌측 독 간격 · 알림장 글자 크기·⭐ 강조 · 아날로그 시계 확대 · 스톱워치 활동 제목 · 설정 모둠 수 제거 · 체크리스트 개인/모둠)  (https://yuuunjk.github.io/classtools/)
    앱 껍데기(HTML·CSS·JS·폰트·캐릭터 스프라이트·아이콘)는 캐시하고,
    화면(navigation)은 네트워크를 먼저 본다 → 새 버전을 올리면 다음에 열 때 바로 반영된다. */
-const CACHE = 'classtools-v1.2.0-r1';
+const CACHE = 'classtools-v1.3.0';
 const ASSETS = [
   './',
   './index.html',
   './manifest.json',
-  './css/style-v120.css',
+  './css/style-v130.css',
   './js/v120/util.js',
   './js/v120/audio.js',
   './js/v120/prewarn.js',

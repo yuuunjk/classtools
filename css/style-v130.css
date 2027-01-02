@@ -1,5 +1,5 @@
 /* ═══════════════════════════════════════════════════════════
-   교실 도구 · class-tools v1.2.0
+   교실 도구 · class-tools v1.3.0
    크림·베이지 톤(#FAF4E6 + 도트 그리드 / #FFFDF9 카드 / 버터 앰버 포인트)
    ═══════════════════════════════════════════════════════════ */
 @font-face{
@@ -60,13 +60,13 @@ input:focus-visible,button:focus-visible,textarea:focus-visible,[contenteditable
 /* 왼쪽 하단 컴팩트 세로 독 — 메뉴 개수만큼만 감싸고 위쪽은 크림 도트 배경이 시원하게 보인다 */
 .rail{
   width:var(--rail-w); flex:none; background:var(--card); border:1px solid var(--line);
-  border-radius:22px; box-shadow:0 8px 22px rgba(176,138,74,.16); padding:8px 6px 9px;
-  display:flex; flex-direction:column; align-items:center; gap:5px;
+  border-radius:22px; box-shadow:0 8px 22px rgba(176,138,74,.16); padding:10px 6px 11px;
+  display:flex; flex-direction:column; align-items:center; gap:9px;
   align-self:flex-end; height:auto; max-height:100%;
 }
-.rail-nav{display:flex;flex-direction:column;gap:4px;width:100%;align-items:center}
+.rail-nav{display:flex;flex-direction:column;gap:8px;width:100%;align-items:center}
 .rail-item{
-  width:64px;padding:5px 2px 4px;border-radius:14px;display:flex;flex-direction:column;align-items:center;gap:1px;
+  width:64px;padding:9px 2px 8px;border-radius:15px;display:flex;flex-direction:column;align-items:center;gap:3px;
   border:1.5px solid transparent;color:var(--ink);transition:background .15s,border-color .15s;
 }
 .rail-item:hover{background:var(--amber-ll)}
@@ -75,7 +75,7 @@ input:focus-visible,button:focus-visible,textarea:focus-visible,[contenteditable
 .ri-lbl{font-size:10.5px;line-height:1.15;white-space:nowrap;letter-spacing:-.04em;font-weight:700;color:#5B452C}
 .rail-item.on .ri-lbl{color:#7A4A08}
 .rail-set{
-  margin-top:3px;width:38px;height:38px;border-radius:50%;display:grid;place-items:center;
+  margin-top:5px;width:40px;height:40px;border-radius:50%;display:grid;place-items:center;
   background:var(--card2);border:1.5px solid var(--line2);font-size:18px;flex:none;
 }
 .rail-set:hover{background:var(--amber-ll)}
@@ -158,7 +158,7 @@ input:focus-visible,button:focus-visible,textarea:focus-visible,[contenteditable
 .tm-head{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;flex:none}
 .tm-modes{flex-wrap:wrap;justify-content:center;border-radius:20px}
 .tm-tools{display:flex;gap:6px}
-.analog-clock{position:absolute;inset:5%;width:90%;height:90%;display:block}
+.analog-clock{position:absolute;inset:2%;width:96%;height:96%;display:block}
 .ah-hand{transform-box:view-box}
 #ahNums text{font-family:var(--font);font-weight:700}
 .tm-clockfoot{display:inline-flex;align-items:center;justify-content:center;gap:8px;font-size:15px;font-weight:700;color:#5B452C;background:var(--card2);border:1px solid var(--line);border-radius:999px;padding:7px 20px;white-space:nowrap;flex-wrap:wrap}
@@ -188,10 +188,12 @@ input:focus-visible,button:focus-visible,textarea:focus-visible,[contenteditable
 .cln-num:focus{border-color:var(--amber);background:#FFF9EC;box-shadow:0 0 0 3px rgba(245,166,35,.2)}
 /* 시계 탭 (타이머와 분리) */
 #tab-clock .ck-clock-wrap{background:linear-gradient(180deg,rgba(255,251,242,.55),rgba(255,247,230,.25))}
-.ck-clock-wrap .tm-head{justify-content:center}
-.ck-body{gap:10px}
-.ck-ringwrap{width:min(56vh, 580px)}
-.ck-ringwrap .analog-clock{inset:2%;width:96%;height:96%}
+.ck-clock-wrap .tm-head{justify-content:center;flex:none;margin-bottom:2px}
+.ck-body{gap:6px;padding:0 4px}
+/* v1.3.0 아날로그 시계 — 화면에 맞춰 훨씬 크게, 다만 위·아래·양옆에 숨 쉼 여백은 남긴다 */
+.ck-clock-wrap .ck-ringwrap{width:min(74vh, 92vw);max-width:100%;margin:0 auto}
+.ck-ringwrap .analog-clock{inset:0;width:100%;height:100%}
+.ck-clock-wrap .tm-clockfoot{font-size:clamp(14px, 2vh, 20px);padding:6px 18px;flex:none}
 .dc-bar{display:flex;align-items:center;gap:10px;flex-wrap:wrap;justify-content:center}
 .dc-date{font-size:clamp(15px, 2.6vh, 24px);font-weight:700;color:#8A6A3A;background:var(--amber-ll);border:1px solid var(--amber-edge);border-radius:999px;padding:4px 16px;white-space:nowrap}
 .dc-time{display:flex;align-items:baseline;justify-content:center;gap:.1em;font-size:clamp(60px, 17vh, 170px);font-weight:700;line-height:1;color:#3A2A18;letter-spacing:-.02em;font-variant-numeric:tabular-nums;white-space:nowrap;max-width:100%}
@@ -337,8 +339,7 @@ body.focus-timer .tm-controls{margin-top:2px}
 .ck-grid.num-only .stu.on .stu-num{color:var(--c)}
 
 /* 🧒 저학년 낮게 보기 — 카드를 3줄-칸(4열×3칸=12칸)로 눌러 담고 화면 아래쪽에 바짝 모아 손이 닿게 */
-.ck-low-btn{font-size:12px;padding:6px 11px}
-.ck-low-btn b{margin-left:3px;color:#B0A08A;font-size:11px}
+.ck-low-btn{font-size:12px;padding:6px 11px}.ck-low-btn b{margin-left:3px;color:#B0A08A;font-size:11px}
 .ck-low-btn.on{background:linear-gradient(180deg,#FFE9B4,#FFD37C);border-color:var(--amber-edge);color:#6E4304}
 .ck-low-btn.on b{color:#D4660B}
 .ck-grid.low{align-content:end;align-items:end}
@@ -347,6 +348,21 @@ body.focus-timer .tm-controls{margin-top:2px}
 .ck-grid.low .stu{font-size:14px;border-radius:12px}
 .ck-grid.low .stu-num{font-size:12.5px}
 .ck-grid.low .ck-col-count{margin-bottom:6px}
+
+/* v1.3.0 체크리스트 🙋 개인 | 👥 모둠 토글 · 대상 필터 · 모둠 수 */
+.ck-mode-seg{padding:2px;border-radius:999px;flex:none}
+.ck-mode-seg>button{padding:5px 13px;font-size:13px;border-radius:999px}
+.ck-filter{padding:2px;border-radius:999px;flex:none}
+.ck-filter>button{padding:5px 11px;font-size:12.5px;border-radius:999px}
+.ck-filter.is-off{opacity:.5;pointer-events:none}
+.ck-gcount{display:inline-flex;align-items:center;gap:5px;flex:none;background:var(--card2);border:1.5px solid var(--line);border-radius:999px;padding:3px 10px 3px 12px}
+.ck-gcount-l{font-size:12px;font-weight:700;color:#6B4E22;white-space:nowrap}
+.ck-gcount b{font-size:15px;min-width:18px;text-align:center;color:#B0650A;font-variant-numeric:tabular-nums}
+.ck-gcount .stp-btn{width:24px;height:24px;font-size:14px}
+/* 모둠 카드 — 학생 이름 자리에 ‘1모둠’ 처럼 또렷하게 */
+.ck-grid.group-mode .stu{font-size:15px}
+.ck-grid.group-mode .stu-num{font-size:11px}
+.ck-grid.group-mode .ck-names{grid-template-columns:1fr 1fr}
 
 /* ═════════ ③ 칠판 ═════════ */
 .bd-wrap{position:absolute;inset:0;display:flex;flex-direction:column;padding:10px 12px 12px;gap:8px}
@@ -425,6 +441,7 @@ body.focus-timer .tm-controls{margin-top:2px}
 .nt-colors>button{padding:5px 9px;font-size:12px;display:inline-flex;align-items:center;gap:4px}
 .nt-colors i{width:11px;height:11px;border-radius:50%;display:inline-block;border:1px solid rgba(0,0,0,.18)}
 .nt-size{display:inline-flex;align-items:center;gap:4px}
+.nt-size .mini-btn{min-width:34px;height:29px;font-size:14px;padding:0 8px}
 .nt-size-val{font-size:11.5px;font-weight:700;color:var(--sub);min-width:36px;text-align:center}
 .nt-board-frame{position:relative;flex:1;min-height:0;display:flex;flex-direction:column;border-radius:22px;padding:9px 9px 0;
   background:linear-gradient(180deg,#CE9A58 0%,#B67F42 45%,#9E6B33 100%);box-shadow:0 8px 18px rgba(120,84,40,.22), inset 0 1px 0 rgba(255,255,255,.35);}
@@ -472,6 +489,20 @@ body.focus-timer .tm-controls{margin-top:2px}
 .nt-line-del{width:26px;height:26px;border-radius:8px;color:rgba(255,248,231,.55);font-size:14px;display:grid;place-items:center;flex:none;margin-top:calc(var(--ntfsz) * .25);opacity:.35}
 .nt-line:hover .nt-line-del,.nt-line-del:focus-visible{opacity:1}
 .nt-line-del:hover{background:rgba(240,100,80,.28);color:#fff}
+/* v1.3.0 ⭐ 중요 항목 별표 — 기본은 연한 ☆, 누르면 노란 ⭐ + 줄 배경·글씨 살짝 강조 */
+.nt-line-star{
+  width:26px;height:26px;border-radius:8px;flex:none;display:grid;place-items:center;line-height:1;
+  font-size:calc(var(--ntfsz) * .56);color:rgba(255,248,231,.52);margin-top:calc(var(--ntfsz) * .25);
+  transition:color .15s,background .15s,transform .12s;
+}
+.nt-line-star:hover{color:#F7D964;background:rgba(247,217,100,.14)}
+.nt-line.star .nt-line-star{color:#FFD84D;text-shadow:0 0 10px rgba(255,216,77,.7);transform:scale(1.04)}
+.nt-line.star{background:linear-gradient(90deg, rgba(255,216,77,.16), rgba(255,216,77,.05) 62%, rgba(255,216,77,0) 100%);box-shadow:inset 3px 0 0 rgba(255,216,77,.85)}
+.nt-line.star .nt-text{color:#FFE066;text-shadow:0 2px 0 rgba(0,0,0,.2), 0 0 12px rgba(255,216,77,.28)}
+.nt-line.star[data-color="yellow"] .nt-text{color:#FFE066}
+.nt-line.star[data-color="pink"] .nt-text{color:#FFC2D4}
+.nt-line.star[data-color="mint"] .nt-text{color:#B6F0D6}
+.nt-board.has-star .nt-line-star{opacity:1}
 .nt-tray{height:20px;flex:none;display:flex;align-items:flex-end;justify-content:center;gap:6px;position:relative;padding-bottom:3px}
 .nt-tray .chalk{width:30px;height:6px;border-radius:3px;display:block;box-shadow:0 1px 1px rgba(0,0,0,.28)}
 .nt-tray .c1{background:#FFF8E7}.nt-tray .c2{background:#F7D964}.nt-tray .c3{background:#F7A6BC}.nt-tray .c4{background:#93E2BA}
@@ -1059,6 +1090,7 @@ body.focus-clean .cln-full-btn{position:absolute;right:14px;top:14px;z-index:5}
   .ck-grid.low .ck-names{grid-template-columns:repeat(4,minmax(0,1fr));--stu-h:40px;grid-auto-rows:40px;gap:6px 6px}
 
   .tm-ringwrap{width:min(44vh, 420px)}
+  .ck-clock-wrap .ck-ringwrap{width:min(76vh, 90vw)}
   .tm-title-input{font-size:clamp(24px, 4.6vh, 44px)}
   .tm-head .pill-btn{font-size:11.5px;padding:6px 10px}
   .seg>button{padding:6px 11px;font-size:12px}
@@ -1103,6 +1135,7 @@ body.focus-clean .cln-full-btn{position:absolute;right:14px;top:14px;z-index:5}
   .dc-date{font-size:12.5px;padding:3px 11px}
   .dc-sub{font-size:11px}
   .tm-ringwrap{width:min(72vw, 300px)}
+  .ck-clock-wrap .ck-ringwrap{width:min(64vh, 92vw)}
   .tm-ringwrap.pie-mode{width:min(86vw, 330px)}
   .tm-title-input{font-size:clamp(22px, 7vw, 34px);width:96%}
   .tm-ringwrap.digital-mode .tm-time{font-size:min(17vh, 22vw)}
@@ -1463,4 +1496,60 @@ body.focus-clean .pw-slot{display:none!important}
   .pw-pop{width:222px}
   .cln-note-wide{min-height:104px}
   .cln-note-mirror,.cln-note-area{padding:8px 8px}
+}
+
+/* ═══════════════════════════════════════════════════════════════
+   v1.3.0 ④ 🏃 우당탕탕 달리기 — 원본 게임을 우리 화면 영역에 꽉 차게 iframe 으로
+   (원작자 코드는 복사·재배포하지 않고 원본 주소만 임베드한다)
+   ═══════════════════════════════════════════════════════════════ */
+.pk-arena-udang{background:#0F1420;border-color:#3A4258;display:flex;flex-direction:column;overflow:hidden}
+.ud-wrap{position:relative;flex:1;min-height:0;display:flex;flex-direction:column;background:#0F1420}
+.ud-frame{flex:1;min-height:0;width:100%;height:100%;border:0;display:block;background:#0F1420}
+.ud-top{position:absolute;left:10px;right:10px;top:9px;z-index:6;display:flex;align-items:center;gap:8px;pointer-events:none;flex-wrap:wrap}
+.ud-top>*{pointer-events:auto}
+.ud-back{
+  display:inline-flex;align-items:center;gap:5px;padding:7px 14px;border-radius:999px;
+  font-size:13px;font-weight:700;color:#4A3824;background:rgba(255,251,240,.96);
+  border:1.5px solid #EDD3A0;box-shadow:0 3px 10px rgba(10,14,26,.34);white-space:nowrap;line-height:1.15;
+}
+.ud-back:hover{background:#FFF3DC}
+.ud-back:active{transform:translateY(1px)}
+.ud-copy{
+  display:inline-flex;align-items:center;gap:5px;padding:7px 13px;border-radius:999px;
+  font-size:12.5px;font-weight:700;color:#4A3824;background:rgba(255,251,240,.92);
+  border:1.5px solid #EDD3A0;box-shadow:0 3px 10px rgba(10,14,26,.3);white-space:nowrap;line-height:1.15;
+}
+.ud-copy:hover{background:#FFF3DC}
+.ud-copy:active{transform:translateY(1px)}
+.ud-open{
+  font-size:12px;font-weight:700;color:#FFF3DA;background:rgba(26,32,48,.82);
+  border:1.5px solid rgba(255,243,218,.32);border-radius:999px;padding:6px 12px;white-space:nowrap;
+  box-shadow:0 3px 10px rgba(10,14,26,.3);text-decoration:none;line-height:1.15;
+}
+.ud-open:hover{background:rgba(40,48,70,.9)}
+.ud-note{
+  position:absolute;left:50%;bottom:12px;transform:translateX(-50%);z-index:6;
+  font-size:12px;font-weight:700;color:#FFF3DA;background:rgba(26,32,48,.86);border:1px solid rgba(255,243,218,.22);
+  border-radius:999px;padding:7px 15px;box-shadow:0 4px 14px rgba(3,6,14,.4);white-space:nowrap;
+}
+@media (max-width:700px){
+  .ud-top{left:6px;right:6px;top:6px;gap:5px}
+  .ud-back{font-size:11.5px;padding:6px 10px}
+  .ud-copy{font-size:10.5px;padding:5px 8px}
+  .ud-open{font-size:10.5px;padding:5px 9px}
+  .ud-note{font-size:10.5px;padding:5px 10px;bottom:8px;white-space:normal;max-width:92%;text-align:center}
+}
+
+/* 체크리스트 대상 없음 안내 */
+.ck-empty{grid-column:1/-1;align-self:start;font-size:12.5px;font-weight:700;color:var(--mut);line-height:1.45;padding:8px 4px;text-align:center;background:#FFFDF7;border:1.5px dashed var(--line2);border-radius:10px}
+
+/* 개인 뽑기 3종 게임 선택 — 기본 룰렛 · 정글 드롭 · 우당탕탕 달리기 */
+.pk-games{padding:2px;border-radius:999px;flex:none}
+.pk-games>button{padding:6px 13px;font-size:12.5px;border-radius:999px}
+@media (max-width:1039px){
+  .pk-games>button{padding:5px 10px;font-size:11.5px}
+}
+@media (max-width:700px){
+  .pk-games{width:100%;justify-content:center}
+  .pk-games>button{flex:1;padding:5px 2px;font-size:10.6px}
 }

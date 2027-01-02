@@ -1,7 +1,7 @@
-/* ═══ ⚙️ 설정 — 학급 이름 · 학생 명단 · 모둠 수 · 번호만 보기 · 소리 ═══ */
+/* ═══ ⚙️ 설정 — 학생 명단 · 번호만 보기 · 소리 ═══ */
 (function () {
   const CT = window.CT;
-  let work = { names: [], genders: [], groups: 6 };
+  let work = { names: [], genders: [] };
 
   /* 한 줄 = '1 민준 남' · '민준 여' · '민준(남)' 등 — 끝의 남/여 토큰을 성별로 파싱 */
   function parseRows(text) {
@@ -36,7 +36,6 @@
     modal.querySelector('#setStuCount').textContent = work.names.length;
     modal.querySelector('#setStuBadge').textContent = `학생 ${work.names.length}명`;
     modal.querySelector('#setNames').value = rowsToText(work.names.map((n, i) => ({ name: n, gender: work.genders[i] })));
-    modal.querySelector('#setGrpCount').textContent = work.groups;
     renderGenderChips(modal);
   }
 
@@ -60,12 +59,10 @@
           </div>
         </div>
         <div class="set-field">
-          <label class="set-label">🎭 모둠 수 <span class="sub">발표 뽑기 · 모둠 순서에 쓰여요 (2~8모둠)</span></label>
-          <div class="stp-group"><button class="stp-btn" type="button" id="setGrpDown">−</button><b id="setGrpCount">6</b><span class="stp-unit">모둠</span><button class="stp-btn" type="button" id="setGrpUp">+</button></div>
-        </div>
-        <div class="set-inline">
-          <span class="set-label" style="margin:0">🔊 효과음</span>
-          <label class="switch"><input type="checkbox" id="setSound" ${CT.audio.enabled ? 'checked' : ''}><span class="sw-track"><i></i></span></label>
+          <div class="set-inline">
+            <span class="set-label" style="margin:0">🔊 효과음</span>
+            <label class="switch"><input type="checkbox" id="setSound" ${CT.audio.enabled ? 'checked' : ''}><span class="sw-track"><i></i></span></label>
+          </div>
         </div>
         <div class="set-actions">
           <button class="btn primary" type="button" id="setSave">저장하고 닫기</button>
@@ -78,7 +75,6 @@
 
     work.names = CT.getStudents().slice(0, 40);
     work.genders = CT.getGenders().slice(0, 40);
-    work.groups = CT.getGroups().count;
     redraw(modal);
 
     const namesEl = modal.querySelector('#setNames');
@@ -111,8 +107,6 @@
       work.names.push(''); work.genders.push(null); redraw(modal); CT.audio.tick();
       namesEl.scrollTop = namesEl.scrollHeight;
     });
-    modal.querySelector('#setGrpDown').addEventListener('click', () => { work.groups = CT.clamp(work.groups - 1, 2, 8); redraw(modal); CT.audio.tick(); });
-    modal.querySelector('#setGrpUp').addEventListener('click', () => { work.groups = CT.clamp(work.groups + 1, 2, 8); redraw(modal); CT.audio.tick(); });
     modal.querySelector('#setNumOnly').addEventListener('change', (e) => {
       CT.store.set('ct_numonly_v1', e.target.checked);
       modal.querySelector('#setNumOnlyLbl').textContent = e.target.checked ? 'ON' : 'OFF';
@@ -144,11 +138,9 @@
       const genders = rows.map((r) => r.gender);
       if (names.length < 1) { CT.toast('학생을 1명 이상 넣어 주세요'); namesEl.focus(); return false; }
       CT.setStudents(names, genders);
-      // 2) 모둠 수
-      const g = CT.getGroups(); g.count = CT.clamp(work.groups, 2, 8); CT.saveGroups(g);
       if (CT.picker) CT.picker.onRosterChange();
       if (CT.checklist) CT.checklist.onShow();
-      CT.toast(`저장했어요 · 학생 ${names.length}명 · ${g.count}모둠`);
+      CT.toast(`저장했어요 · 학생 ${names.length}명`);
       return true;
     };
     modal.querySelector('#setSave').addEventListener('click', () => { if (saveAll()) CT.closeModal(); });

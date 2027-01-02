@@ -46,7 +46,10 @@
     tunR: 10, tunE: 0.14, tunMu: 1.4, caveDrag: 2.2,
     funnelMu: 5.0,
     waterG: 0.058, waterCap: 250,
-    nudgePop: 320, nudgeVx: 340, nudgePull: 0.5
+    nudgePop: 320, nudgeVx: 340, nudgePull: 0.5,
+    /* v1.3.0 약한 간격 탄성(rubber-banding) — 1등이 5등 그룹에서 rbGap 이상 앞서면 선두만 미세하게 끌어당겨
+       선두 그룹이 한 화면에 함께 잡히도록 한다. 누가 선두여도 동일하게 적용돼 공정하고, 결승 구간(폭포)에서는 끈다. */
+    rbGap: 150, rbK: 0.0022, rbMax: 0.8, rbPull: 0.45, rbPullMax: 300, rbCapMin: 520, rbCapSpan: 500
   };
   const VIEW_H = 860;      // 화면에 담는 최대 월드 높이(세로) — 폰처럼 좁은 화면에서 확대 기준
   const SUB = 1 / 240;     // 고정 서브스텝
@@ -388,6 +391,25 @@
       if (E.n > 3 && E.finishCount >= Math.ceil(E.n * 0.5)) extraG = Math.max(extraG, 0.65);
       if (E.n > 3 && E.finishCount >= E.n - 2 && E.finishCount < E.n) extraG = Math.max(extraG, 1.1);
       const bs = E.balls;
+      /* 선두 그룹 간격(1등~5등) — 탄성 계산용. y 가 클수록 앞선다(아래로 내려갈수록 선두). 5명 이상 달리는 중에만 */
+      let rbLeader = null, rbGap = 0;
+      if (E.n >= 5 && T.rbGap != null) {
+        const top = [];   // 내림차순 상위 5명의 y (top[0] = 1등)
+        for (let i = 0; i < bs.length; i++) {
+          const b = bs[i]; if (b.finished || b.done) continue;
+          const y = b.y;
+          if (top.length < 5) { top.push(y); top.sort((a, b2) => b2 - a); }
+          else if (y > top[4]) { top[4] = y; top.sort((a, b2) => b2 - a); }
+        }
+        if (top.length === 5) {
+          rbGap = top[0] - top[4];
+          if (rbGap > T.rbGap) {
+            for (let i = 0; i < bs.length; i++) {
+              const b = bs[i]; if (!b.finished && !b.done && b.y >= top[0] - 0.5) { rbLeader = b; break; }
+            }
+          }
+        }
+      }
       for (let i = 0; i < bs.length; i++) {
         const ball = bs[i]; if (ball.done) continue;
         const wet = ball.y > WATER_Y;
@@ -402,6 +424,15 @@
         }
         /* 흙 동굴 터널 안 — 갓 파낸 흙벽에 몸이 스치며 천천히 미끄러져 내려온다(영상 속도감) */
         if (!wet && ball.y > Z_START && ball.y < Z_CAVE) ball.vy *= Math.exp(-(T.caveDrag || 0) * dt);
+        /* 약한 간격 탄성 — 1등만 살짝 끌어당겨 혼자 멀리 도망가지 못하게 (폭포 깔때기 전까지) */
+        if (ball === rbLeader && !wet && ball.y < Z_PIN) {
+          const ex = rbGap - T.rbGap;
+          const f = Math.exp(-Math.min(T.rbMax, ex * T.rbK) * dt);
+          ball.vx *= f; ball.vy *= f;
+          ball.vy -= Math.min(T.rbPullMax, ex * T.rbPull) * dt;
+          const cap = VMAX - (VMAX - T.rbCapMin) * Math.min(1, ex / T.rbCapSpan);
+          if (ball.vy > cap) ball.vy = cap;
+        }
         const sp2 = ball.vx * ball.vx + ball.vy * ball.vy;
         if (sp2 > VMAX * VMAX) { const k = VMAX / Math.sqrt(sp2); ball.vx *= k; ball.vy *= k; }
         ball.x += ball.vx * dt; ball.y += ball.vy * dt;

@@ -13,7 +13,7 @@
 <link rel="manifest" href="manifest.json">
 <link rel="icon" href="icons/icon-192.png?v=120" sizes="192x192" type="image/png">
 <link rel="apple-touch-icon" href="icons/apple-touch-icon.png?v=120">
-<link rel="stylesheet" href="css/style-v120.css?v=1.2.0-r1">
+<link rel="stylesheet" href="css/style-v130.css?v=1.3.0">
 </head>
 <body>
 <div class="app" id="app">
@@ -59,7 +59,7 @@
             </div>
           </div>
           <div class="tm-title-row" id="tmTitleRow">
-            <input class="tm-title-input" id="tmTitle" type="text" maxlength="30" placeholder="제목을 입력하세요" autocomplete="off" aria-label="활동 제목">
+            <input class="tm-title-input" id="tmTitle" type="text" maxlength="30" placeholder="활동 제목 입력..." autocomplete="off" aria-label="활동 제목">
           </div>
           <div class="tm-body">
             <div class="tm-ringwrap" id="tmRingWrap">
@@ -152,13 +152,31 @@
             <div class="ck-title">
               <span class="t-ico">✅</span>
               <h2>학생용 체크리스트</h2>
+              <div class="seg ck-mode-seg" id="ckMode" aria-label="개인·모둠">
+                <button type="button" data-ckmode="person" class="on">🙋 개인</button>
+                <button type="button" data-ckmode="group">👥 모둠</button>
+              </div>
               <span class="pill" id="ckMeta">4개 항목 · 24명</span>
             </div>
             <div class="ck-stats">
+              <div class="seg ck-filter" id="ckFilter" aria-label="개인 대상">
+                <button type="button" data-ckf="all" class="on">전체</button>
+                <button type="button" data-ckf="M">남</button>
+                <button type="button" data-ckf="F">여</button>
+                <button type="button" data-ckf="odd">홀수</button>
+                <button type="button" data-ckf="even">짝수</button>
+              </div>
+              <div class="ck-gcount" id="ckGCount" hidden>
+                <span class="ck-gcount-l">모둠 수</span>
+                <button class="stp-btn" type="button" id="ckGDown" aria-label="모둠 수 줄이기">−</button>
+                <b id="ckGNum">4</b>
+                <span class="stp-unit">모둠</span>
+                <button class="stp-btn" type="button" id="ckGUp" aria-label="모둠 수 늘리기">+</button>
+              </div>
               <button class="pill-btn ck-low-btn" id="ckLow" type="button" title="1~2학년도 손이 닿는 낮은 곳에 모아 보여요">🧒 저학년 낮게 보기 <b>OFF</b></button>
               <span class="ck-legend"><i class="lg-oval"></i>완료 — 다시 누르면 취소</span>
               <div class="ck-all">
-                <span class="ck-all-l">모두 끝낸 학생</span>
+                <span class="ck-all-l" id="ckAllLbl">모두 끝낸 학생</span>
                 <b id="ckAllNum">0</b><span class="ck-all-d" id="ckAllDen">/ 24</span>
                 <div class="ck-bar"><i id="ckAllBar"></i></div>
               </div>
@@ -266,6 +284,11 @@
               <button data-pmode="person">🙋 개인 뽑기</button>
               <button data-pmode="draw">👥 모둠 뽑기</button>
               <button data-pmode="order" class="on">🔢 모둠 순서</button>
+            </div>
+            <div class="seg pk-games" id="pkGames" hidden aria-label="개인 뽑기 게임">
+              <button data-pgame="wheel">🎡 기본</button>
+              <button data-pgame="drop">🐒 정글 드롭</button>
+              <button data-pgame="udang">🏃 우당탕탕 달리기</button>
             </div>
             <div class="seg pk-filter" id="pkFilter" hidden aria-label="개인 뽑기 대상">
               <button data-pfilter="all" class="on">전체</button>
@@ -392,6 +415,18 @@
               <div class="pk-result" id="pkResultW" hidden></div>
             </div>
 
+            <!-- 🏃 우당탕탕 달리기 — 원본 게임(전국놀이자랑)을 우리 화면 영역에 꽉 차게 iframe 으로 -->
+            <div class="pk-arena pk-arena-udang" id="pkUdangArena" hidden>
+              <div class="ud-wrap" id="udWrap">
+                <iframe class="ud-frame" id="udFrame" title="우당탕탕 달리기" allow="autoplay; fullscreen" allowfullscreen referrerpolicy="no-referrer" src="about:blank"></iframe>
+                <div class="ud-top">
+                  <button class="ud-back" type="button" id="udBack">← 원래 화면으로</button>
+                  <button class="ud-copy" type="button" id="udCopy" title="지금 고른 필터의 학생 이름을 줄바꿈으로 복사해요">📋 전체 명단 복사 (0명)</button>
+                  <a class="ud-open" id="udOpen" href="https://nolijarang-race.wooki-ssam.chatgpt.site/Race42" target="_blank" rel="noopener noreferrer">새 탭으로 열기 ↗</a>
+                </div>
+              </div>
+            </div>
+
             <!-- 아래 조작 바 -->
             <div class="pk-bottom">
               <div class="pk-bottom-l">
@@ -514,16 +549,16 @@
 <div class="toast-root" id="toastRoot" aria-live="polite"></div>
 
 <script src="js/v120/util.js"></script>
-<script src="js/v120/audio.js?v=1.2.0-r1"></script>
+<script src="js/v120/audio.js?v=1.3.0"></script>
 <script src="js/v120/prewarn.js"></script>
 <script src="js/v120/sprites.js"></script>
 <script src="js/v120/timer.js"></script>
 <script src="js/v120/checklist.js"></script>
 <script src="js/v120/board.js"></script>
 <script src="js/v120/notice.js"></script>
-<script src="js/v120/drop-engine.js?v=1.2.0-r1"></script>
-<script src="js/v120/drop-game.js?v=1.2.0-r1"></script>
-<script src="js/v120/picker.js?v=1.2.0-r1"></script>
+<script src="js/v120/drop-engine.js?v=1.3.0"></script>
+<script src="js/v120/drop-game.js?v=1.3.0"></script>
+<script src="js/v120/picker.js?v=1.3.0"></script>
 <script src="js/v120/clean.js"></script>
 <script src="js/v120/settings.js"></script>
 <script src="js/v120/app.js"></script>
